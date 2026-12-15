@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -120,6 +121,12 @@ fun SettingsScreen(contentPadding: PaddingValues) {
         SettingRow(Icons.Rounded.Update, "Check automatically", "Look for a new version when the app opens", trailing = {
             Switch(autoUpdate, { autoUpdate = it; app.updates.autoCheck = it }, colors = switchColors())
         }) { autoUpdate = !autoUpdate; app.updates.autoCheck = autoUpdate }
+
+        Group("Lyrics")
+        var lockLyrics by remember { mutableStateOf(app.settings.getBoolean("lyrics_notification", true)) }
+        SettingRow(Icons.Rounded.Lyrics, "Lyrics on lock screen", "Show the current lyric line in the music notification and on the lock screen", trailing = {
+            Switch(lockLyrics, { lockLyrics = it; app.settings.edit().putBoolean("lyrics_notification", it).apply() }, colors = switchColors())
+        }) { lockLyrics = !lockLyrics; app.settings.edit().putBoolean("lyrics_notification", lockLyrics).apply() }
 
         Group("Sound")
         SettingRow(Icons.Rounded.GraphicEq, "Equalizer", "Bass boost and sound presets") { nav.openEqualizer() }

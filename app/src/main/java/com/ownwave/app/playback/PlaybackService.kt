@@ -25,6 +25,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class PlaybackService : MediaSessionService() {
 
@@ -61,7 +63,9 @@ class PlaybackService : MediaSessionService() {
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        session = MediaSession.Builder(this, player)
+        val lyricsPlayer = LyricsPlayer(player)
+        startLyricTicker(lyricsPlayer)
+        session = MediaSession.Builder(this, lyricsPlayer)
             .setSessionActivity(openApp)
             .setBitmapLoader(CacheBitmapLoader(CoilBitmapLoader(this)))
             .setCallback(object : MediaSession.Callback {
@@ -77,6 +81,32 @@ class PlaybackService : MediaSessionService() {
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    /** Keeps the notification / lock-screen lyric line in step with the song (when enabled in Settings). */
+    private fun startLyricTicker(lp: LyricsPlayer) = serviceScope.launch {
+        val app = OwnWaveApp.instance
+        var lyricsFor: Long? = null
+        var lyrics: com.ownwave.app.data.Lyrics? = null
+        while (true) {
+            val enabled = app.settings.getBoolean("lyrics_notification", true)
+            val id = lp.currentMediaItem?.mediaId?.toLongOrNull()
+            if (!enabled || id == null) {
+                lp.showLine(null); delay(1500); continue
+            }
+            if (id != lyricsFor) {
+                lyricsFor = id; lyrics = null; lp.showLine(null)
+                app.song(id)?.let { s -> lyrics = runCatching { app.lyrics.get(s) }.getOrNull() }
+            }
+            val synced = lyrics as? com.ownwave.app.data.Lyrics.Synced
+            if (synced == null) { lp.showLine(null); delay(1500); continue }
+            val pos = lp.currentPosition
+            val i = com.ownwave.app.ui.screens.currentLineIndex(synced.lines, pos)
+            val text = synced.lines.getOrNull(i)?.text?.takeIf { it.isNotBlank() }?.let { "♪ $it" } ?: "♪"
+            lp.showLine(text)
+            val next = synced.lines.getOrNull(i + 1)?.timeMs
+            delay(if (lp.isPlaying && next != null) (next - pos).coerceIn(150, 1000) else 1000)
+        }
+    }
 
     private fun localItem(item: MediaItem): MediaItem? {
         val id = item.mediaId.toLongOrNull()?.takeIf { it >= 0 } ?: return null

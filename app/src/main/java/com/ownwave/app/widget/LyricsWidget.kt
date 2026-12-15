@@ -47,6 +47,7 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.layout.ContentScale
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
@@ -67,29 +68,24 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private val TITLE = stringPreferencesKey("title")
-private val ARTIST = stringPreferencesKey("artist")
-private val PREV = stringPreferencesKey("prev")
-private val LINE = stringPreferencesKey("line")
-private val NEXT = stringPreferencesKey("next")
-private val NEXT2 = stringPreferencesKey("next2")
-private val PLAYING = booleanPreferencesKey("playing")
-private val ART = longPreferencesKey("art")
+internal val TITLE = stringPreferencesKey("title")
+internal val ARTIST = stringPreferencesKey("artist")
+internal val BEFORE = stringPreferencesKey("before")
+internal val LINE = stringPreferencesKey("line")
+internal val AFTER = stringPreferencesKey("after")
+internal const val SEP = "\u001F"
+internal val PLAYING = booleanPreferencesKey("playing")
+internal val ART = longPreferencesKey("art")
 
 private val GREEN = ColorProvider(Color(0xFF1FDF64))
 private val WHITE = ColorProvider(Color.White)
 private val GREY = ColorProvider(Color(0xFFB3B3B3))
-private val DIM = ColorProvider(Color(0x99B3B3B3))
+private val FADED = ColorProvider(Color(0x59FFFFFF))
+private val SOFT = ColorProvider(Color(0xA6FFFFFF))
 
-/** Home-screen widget: live lyrics plus controls, in three resizable layouts. */
+/** Home-screen widget: big, bold live lyrics on the cover's colour, like the in-app lyrics view. */
 class LyricsWidget : GlanceAppWidget() {
-    companion object {
-        val SMALL = DpSize(110.dp, 50.dp)
-        val WIDE = DpSize(250.dp, 100.dp)
-        val BIG = DpSize(250.dp, 220.dp)
-    }
-
-    override val sizeMode = SizeMode.Responsive(setOf(SMALL, WIDE, BIG))
+    override val sizeMode = SizeMode.Exact
     override val stateDefinition = PreferencesGlanceStateDefinition
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -97,90 +93,58 @@ class LyricsWidget : GlanceAppWidget() {
     }
 
     @Composable
-    private fun Content() {
+    internal fun Content() {
         val p = currentState<Preferences>()
         val size = LocalSize.current
         val ctx = LocalContext.current
         val title = p[TITLE].orEmpty()
         val playing = p[PLAYING] ?: false
-        val open = actionStartActivity<MainActivity>()
-        Box(
-            GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_bg)).cornerRadius(22.dp).clickable(open)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            contentAlignment = Alignment.CenterStart
-        ) {
-            if (title.isEmpty()) {
-                Column {
-                    Text("Own Wave", style = TextStyle(color = GREEN, fontWeight = FontWeight.Bold, fontSize = 13.sp))
-                    Text("Play a song to see its lyrics here", style = TextStyle(color = GREY, fontSize = 13.sp), maxLines = 2)
-                }
-                return@Box
-            }
-            val art = remember(p[ART]) { File(ctx.filesDir, "widget_art.png").takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) } }
-            when {
-                size.height >= BIG.height -> Big(p, art, playing)
-                size.width >= WIDE.width -> Wide(p, art, playing)
-                else -> Small(p)
-            }
-        }
-    }
+        val version = p[ART]
+        val art = remember(version) { File(ctx.filesDir, "widget_art.png").takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) } }
+        val bg = remember(version) { File(ctx.filesDir, "widget_bg.png").takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) } }
 
-    @Composable
-    private fun Small(p: Preferences) {
-        Column(GlanceModifier.fillMaxWidth()) {
-            Text(p[LINE].orEmpty().ifEmpty { "♪" }, style = TextStyle(color = WHITE, fontWeight = FontWeight.Bold, fontSize = 15.sp), maxLines = 2)
-            Text("${p[TITLE].orEmpty()} · ${p[ARTIST].orEmpty()}", style = TextStyle(color = GREY, fontSize = 11.sp), maxLines = 1)
-        }
-    }
-
-    @Composable
-    private fun Wide(p: Preferences, art: Bitmap?, playing: Boolean) {
-        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (art != null) {
-                Image(ImageProvider(art), null, GlanceModifier.size(64.dp).cornerRadius(8.dp))
-                Spacer(GlanceModifier.width(12.dp))
-            }
-            Column(GlanceModifier.defaultWeight()) {
-                Text(p[TITLE].orEmpty(), style = TextStyle(color = GREY, fontSize = 11.sp), maxLines = 1)
-                Text(p[LINE].orEmpty().ifEmpty { "♪" }, style = TextStyle(color = WHITE, fontWeight = FontWeight.Bold, fontSize = 16.sp), maxLines = 2)
-                Text(p[NEXT].orEmpty(), style = TextStyle(color = DIM, fontSize = 13.sp), maxLines = 1)
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Control(if (playing) R.drawable.ic_w_pause else R.drawable.ic_w_play, "toggle", 40, true)
-                Spacer(GlanceModifier.height(6.dp))
-                Control(R.drawable.ic_w_next, "next", 32, false)
-            }
-        }
-    }
-
-    @Composable
-    private fun Big(p: Preferences, art: Bitmap?, playing: Boolean) {
-        Column(GlanceModifier.fillMaxSize()) {
-            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (art != null) {
-                    Image(ImageProvider(art), null, GlanceModifier.size(48.dp).cornerRadius(6.dp))
-                    Spacer(GlanceModifier.width(10.dp))
+        Box(GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(ImageProvider(R.drawable.widget_bg)).clickable(actionStartActivity<MainActivity>())) {
+            if (bg != null) Image(ImageProvider(bg), null, GlanceModifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+            Column(GlanceModifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                if (title.isEmpty()) {
+                    Text("Own Wave", style = TextStyle(color = GREEN, fontWeight = FontWeight.Bold, fontSize = 14.sp))
+                    Text("Play a song to see its lyrics here", style = TextStyle(color = GREY, fontSize = 14.sp, fontWeight = FontWeight.Bold), maxLines = 2)
+                    return@Column
                 }
-                Column(GlanceModifier.defaultWeight()) {
-                    Text(p[TITLE].orEmpty(), style = TextStyle(color = WHITE, fontWeight = FontWeight.Bold, fontSize = 14.sp), maxLines = 1)
-                    Text(p[ARTIST].orEmpty(), style = TextStyle(color = GREY, fontSize = 12.sp), maxLines = 1)
+                val tiny = size.height < 100.dp
+                if (!tiny) {
+                    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        if (art != null) {
+                            Image(ImageProvider(art), null, GlanceModifier.size(36.dp).cornerRadius(6.dp))
+                            Spacer(GlanceModifier.width(10.dp))
+                        }
+                        Column(GlanceModifier.defaultWeight()) {
+                            Text(title, style = TextStyle(color = WHITE, fontWeight = FontWeight.Bold, fontSize = 13.sp), maxLines = 1)
+                            Text(p[ARTIST].orEmpty(), style = TextStyle(color = GREY, fontSize = 11.sp), maxLines = 1)
+                        }
+                        Control(if (playing) R.drawable.ic_w_pause else R.drawable.ic_w_play, "toggle", 30, true)
+                        Spacer(GlanceModifier.width(10.dp))
+                        Control(R.drawable.ic_w_next, "next", 26, false)
+                    }
+                    Spacer(GlanceModifier.height(10.dp))
                 }
-            }
-            Spacer(GlanceModifier.height(10.dp))
-            Column(GlanceModifier.defaultWeight().fillMaxWidth()) {
-                Text(p[PREV].orEmpty(), style = TextStyle(color = DIM, fontSize = 15.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-                Spacer(GlanceModifier.height(6.dp))
-                Text(p[LINE].orEmpty().ifEmpty { "♪" }, style = TextStyle(color = WHITE, fontSize = 20.sp, fontWeight = FontWeight.Bold), maxLines = 3)
-                Spacer(GlanceModifier.height(6.dp))
-                Text(p[NEXT].orEmpty(), style = TextStyle(color = GREY, fontSize = 15.sp, fontWeight = FontWeight.Bold), maxLines = 2)
-                Text(p[NEXT2].orEmpty(), style = TextStyle(color = DIM, fontSize = 15.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-            }
-            Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically) {
-                Control(R.drawable.ic_w_prev, "prev", 34, false)
-                Spacer(GlanceModifier.width(18.dp))
-                Control(if (playing) R.drawable.ic_w_pause else R.drawable.ic_w_play, "toggle", 46, true)
-                Spacer(GlanceModifier.width(18.dp))
-                Control(R.drawable.ic_w_next, "next", 34, false)
+                // How many lines fit: the current line may wrap to two, the others take one each.
+                val usable = size.height.value - 24 - (if (tiny) 0 else 46)
+                val big = if (size.width < 200.dp) 17 else 21
+                val small = big - 2
+                val others = ((usable - big * 2.6f) / (small * 1.3f)).toInt().coerceIn(0, 9)
+                val beforeCount = when { others >= 6 -> 2; others >= 3 -> 1; else -> 0 }
+                val before = p[BEFORE].orEmpty().split(SEP).filter { it.isNotEmpty() }.takeLast(beforeCount)
+                val after = p[AFTER].orEmpty().split(SEP).filter { it.isNotEmpty() }.take(others - before.size)
+                Column(GlanceModifier.fillMaxWidth().defaultWeight()) {
+                    before.forEach { Text(it, style = TextStyle(color = FADED, fontWeight = FontWeight.Bold, fontSize = small.sp), maxLines = 1) }
+                    Text(
+                        p[LINE].orEmpty().ifEmpty { "♪" },
+                        style = TextStyle(color = WHITE, fontWeight = FontWeight.Bold, fontSize = big.sp),
+                        maxLines = 2, modifier = GlanceModifier.padding(vertical = 3.dp)
+                    )
+                    after.forEach { Text(it, style = TextStyle(color = SOFT, fontWeight = FontWeight.Bold, fontSize = small.sp), maxLines = 1) }
+                }
             }
         }
     }
@@ -227,6 +191,11 @@ private fun <T> remember(key: Any?, calc: () -> T): T = androidx.compose.runtime
  * Keeps widgets in step with playback: pushes an update only when the song, the play state
  * or the current lyric line changes, so it costs almost nothing.
  */
+private fun blend(a: Int, b: Int, t: Float): Int {
+    fun ch(s: Int) = (((a shr s) and 0xFF) * (1 - t) + ((b shr s) and 0xFF) * t).toInt().coerceIn(0, 255)
+    return (0xFF shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
+}
+
 object WidgetSync {
     private var last: String? = null
     private var wake = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
@@ -248,23 +217,24 @@ object WidgetSync {
             } else {
                 val lyrics = runCatching { app.lyrics.get(song) }.getOrNull()
                 val pos = app.player.positionMs
-                var prev = ""; var line = ""; var next = ""; var next2 = ""
+                var before = emptyList<String>(); var line = ""; var after = emptyList<String>()
                 when (lyrics) {
                     is Lyrics.Synced -> {
-                        val ls = lyrics.lines
-                        val i = currentLineIndex(ls, pos)
-                        fun at(k: Int) = ls.getOrNull(k)?.text?.ifBlank { "♪" }.orEmpty()
-                        prev = at(i - 1); line = if (i < 0) "♪" else at(i); next = at(i + 1); next2 = at(i + 2)
-                        ls.getOrNull(i + 1)?.let { n -> if (state.isPlaying) nextWait = (n.timeMs - pos).coerceIn(250, 2_000) }
+                        val ls = lyrics.lines.map { it.text.ifBlank { "♪" } }
+                        val i = currentLineIndex(lyrics.lines, pos)
+                        before = ls.subList(0, i.coerceAtLeast(0)).takeLast(3)
+                        line = if (i < 0) "♪" else ls[i]
+                        after = ls.drop(i + 1).take(9)
+                        lyrics.lines.getOrNull(i + 1)?.let { n -> if (state.isPlaying) nextWait = (n.timeMs - pos).coerceIn(250, 2_000) }
                     }
-                    is Lyrics.Plain -> lyrics.text.lines().filter { it.isNotBlank() }.let { line = it.getOrElse(0) { "" }; next = it.getOrElse(1) { "" } }
+                    is Lyrics.Plain -> lyrics.text.lines().filter { it.isNotBlank() }.let { line = it.getOrElse(0) { "" }; after = it.drop(1).take(9) }
                     Lyrics.Instrumental -> line = "Instrumental"
-                    else -> line = song.album
+                    else -> line = if (lyrics == null) "Loading lyrics…" else "No lyrics for this song"
                 }
                 if (artFor != song.id) { artFor = song.id; saveArt(app, song) }
                 values = mapOf(
-                    "title" to song.title, "artist" to song.artist, "prev" to prev, "line" to line,
-                    "next" to next, "next2" to next2, "playing" to state.isPlaying.toString(), "art" to song.id.toString(),
+                    "title" to song.title, "artist" to song.artist, "before" to before.joinToString(SEP), "line" to line,
+                    "after" to after.joinToString(SEP), "playing" to state.isPlaying.toString(), "art" to song.id.toString(),
                 )
             }
             val signature = values.toString()
@@ -285,8 +255,8 @@ object WidgetSync {
             manager.getGlanceIds(LyricsWidget::class.java).forEach { id ->
                 updateAppWidgetState(app, id) { p ->
                     p[TITLE] = v["title"].orEmpty(); p[ARTIST] = v["artist"].orEmpty()
-                    p[PREV] = v["prev"].orEmpty(); p[LINE] = v["line"].orEmpty()
-                    p[NEXT] = v["next"].orEmpty(); p[NEXT2] = v["next2"].orEmpty()
+                    p[BEFORE] = v["before"].orEmpty(); p[LINE] = v["line"].orEmpty()
+                    p[AFTER] = v["after"].orEmpty()
                     p[PLAYING] = v["playing"] == "true"
                     p[ART] = v["art"]?.toLongOrNull() ?: 0L
                 }
@@ -301,6 +271,16 @@ object WidgetSync {
         val bmp = ((result as? SuccessResult)?.drawable as? BitmapDrawable)?.bitmap
         withContext(Dispatchers.IO) {
             if (bmp == null) file.delete() else file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            // background: the cover's colour fading into near-black, like the in-app lyrics view
+            val base = bmp?.let { androidx.palette.graphics.Palette.from(it).generate() }
+                ?.let { it.darkVibrantSwatch ?: it.vibrantSwatch ?: it.dominantSwatch }?.rgb ?: 0xFF2A2A2A.toInt()
+            val top = blend(base, 0xFF000000.toInt(), 0.45f)
+            val gradient = Bitmap.createBitmap(8, 256, Bitmap.Config.ARGB_8888)
+            for (y in 0 until 256) {
+                val c = blend(top, 0xFF121212.toInt(), y / 255f)
+                for (x in 0 until 8) gradient.setPixel(x, y, c)
+            }
+            File(app.filesDir, "widget_bg.png").outputStream().use { gradient.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
     }
 }

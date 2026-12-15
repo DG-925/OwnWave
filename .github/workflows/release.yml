@@ -70,12 +70,9 @@ jobs:
           make_latest: true
           body: |
             ## What's new
-            - **Lyrics widget** for your home screen: resize it to any size; it shows the live lyric line, the song and play/next buttons
-            - **Delete songs from your phone**: ⋮ → Delete from phone, or select several songs → Delete
-            - **Your own covers**: on an album or playlist, ⋮ → Change cover to pick a picture (Reset cover undoes it)
-            - **Spotify import remembers missing songs**: imported playlists list the songs you don't have, with a search button for each, and add them automatically once they're on your phone
-            - **Move songs up and down**: hold and drag, or ⋮ → Move up / Move down, in playlists and Liked Songs; hold a playlist in Your Library to reorder your playlists
-            - Green accents, a pinned top bar on Home with a settings button, and smooth, light animations
+            - **New lyrics widget design**: big, bold lyric lines on the song's cover colour, like the lyrics screen in the app. Past lines are faded, the current line is bright, and the coming lines follow. The bigger the widget, the more lines it shows
+            - **Lyrics on the lock screen**: the current lyric line shows in the music notification and on the lock screen. Turn it on or off in Settings → Lyrics on lock screen
+            - **Green app icon**
 
             **Install:** download the APK below and open it on your phone (Android 8.0+).
             If you already have Own Wave, it will offer this update itself.
