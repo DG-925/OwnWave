@@ -23,6 +23,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material3.IconButton
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -55,6 +61,7 @@ import com.ownwave.app.ui.components.EmptyState
 import com.ownwave.app.ui.components.LocalNavigator
 import com.ownwave.app.ui.components.MosaicArt
 import com.ownwave.app.ui.components.PlaylistArt
+import com.ownwave.app.ui.components.pressScale
 import com.ownwave.app.ui.theme.Wave
 import java.util.Calendar
 
@@ -105,32 +112,40 @@ fun HomeScreen(contentPadding: PaddingValues) {
     val rediscover = remember(library, counts, recentIds) { Mixes.rediscover(library, counts, recentIds) }
     val show = { f: HomeFilter -> filter == HomeFilter.All || filter == f }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
-        item {
-            Column(
-                Modifier.fillMaxWidth()
-                    .background(Brush.verticalGradient(0f to lerp(glow, Color.Black, 0.35f).copy(alpha = 0.9f), 1f to Wave.Background))
-                    .statusBarsPadding()
+    Box(Modifier.fillMaxSize()) {
+        // soft colour glow behind the top of the page
+        Box(
+            Modifier.fillMaxWidth().height(320.dp)
+                .background(Brush.verticalGradient(0f to lerp(glow, Color.Black, 0.35f).copy(alpha = 0.9f), 1f to Wave.Background))
+        )
+        Column(Modifier.fillMaxSize()) {
+            // pinned header: logo, filter chips, settings
+            Row(
+                Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                // profile badge (opens Settings) + filter chips
-                Row(Modifier.padding(start = 16.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.size(34.dp).clip(CircleShape).background(Color(0xFFF59E8B)).clickable { nav.openSettings() },
-                        contentAlignment = Alignment.Center
-                    ) { Text("O", style = MaterialTheme.typography.titleSmall, color = Color.Black, fontWeight = FontWeight.ExtraBold) }
-                    LazyRow(contentPadding = PaddingValues(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(HomeFilter.entries) { f ->
-                            val sel = f == filter
-                            Text(
-                                f.label, style = MaterialTheme.typography.labelLarge, color = if (sel) Color.Black else Color.White,
-                                modifier = Modifier.clip(RoundedCornerShape(50))
-                                    .background(if (sel) Color.White else Color.White.copy(alpha = 0.12f))
-                                    .clickable { filter = f }.padding(horizontal = 16.dp, vertical = 8.dp)
-                            )
-                        }
+                Icon(Icons.Rounded.GraphicEq, "Own Wave", tint = Color.White, modifier = Modifier.size(30.dp))
+                LazyRow(
+                    Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(HomeFilter.entries) { f ->
+                        val sel = f == filter
+                        val bg by animateColorAsState(if (sel) Wave.Green else Color.White.copy(alpha = 0.12f), label = "chip")
+                        Text(
+                            f.label, style = MaterialTheme.typography.labelLarge, color = if (sel) Color.Black else Color.White,
+                            modifier = Modifier.clip(RoundedCornerShape(50)).background(bg)
+                                .clickable { filter = f }.padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
                     }
                 }
-                Text(greeting, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp))
+                IconButton(onClick = { nav.openSettings() }) { Icon(Icons.Rounded.Settings, "Settings", tint = Color.White) }
+            }
+
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
+        item {
+            Column(Modifier.fillMaxWidth()) {
+                Text(greeting, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 12.dp))
 
                 if (filter == HomeFilter.All && library.songs.isNotEmpty()) {
                     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -140,6 +155,22 @@ fun HomeScreen(contentPadding: PaddingValues) {
                                 if (pair.size == 1) Spacer(Modifier.weight(1f))
                             }
                         }
+                    }
+                    // Spotify import shortcut
+                    Row(
+                        Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                            .background(Color.White.copy(alpha = 0.08f)).clickable { nav.openImport() }.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(Modifier.size(40.dp).background(Wave.Green, CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.Link, null, tint = Color.Black)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Import a Spotify playlist", style = MaterialTheme.typography.titleSmall)
+                            Text("See which songs you have and which you're missing", style = MaterialTheme.typography.bodySmall, color = Wave.TextSecondary)
+                        }
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Wave.TextSecondary)
                     }
                 }
             }
@@ -217,6 +248,8 @@ fun HomeScreen(contentPadding: PaddingValues) {
         }
         item { Spacer(Modifier.height(24.dp)) }
     }
+        }
+    }
 }
 
 @Composable
@@ -235,7 +268,7 @@ private fun LikedArt(m: Modifier) {
 @Composable
 private fun QuickTile(title: String, modifier: Modifier, onClick: () -> Unit, art: @Composable (Modifier) -> Unit) {
     Row(
-        modifier.height(56.dp).clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.1f)).clickable(onClick = onClick),
+        modifier.height(56.dp).pressScale(onClick).clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.1f)),
         verticalAlignment = Alignment.CenterVertically
     ) {
         art(Modifier.size(56.dp))
@@ -246,7 +279,7 @@ private fun QuickTile(title: String, modifier: Modifier, onClick: () -> Unit, ar
 
 @Composable
 private fun Card(title: String, subtitle: String, onClick: () -> Unit, art: @Composable (Modifier) -> Unit) {
-    Column(Modifier.width(150.dp).clickable(onClick = onClick)) {
+    Column(Modifier.width(150.dp).pressScale(onClick)) {
         Box(Modifier.size(150.dp).clip(RoundedCornerShape(6.dp))) { art(Modifier.fillMaxSize()) }
         Spacer(Modifier.height(8.dp))
         Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -270,7 +303,7 @@ private fun MixCard(mix: Mix) {
 @Composable
 fun AlbumCard(album: Album, width: Dp = 150.dp) {
     val nav = LocalNavigator.current
-    Column(Modifier.width(width).clickable { nav.openAlbum(album.id) }) {
+    Column(Modifier.width(width).pressScale { nav.openAlbum(album.id) }) {
         Artwork(album.art, Modifier.size(width), RoundedCornerShape(6.dp), sizeHint = width)
         Spacer(Modifier.height(8.dp))
         Text(album.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -281,7 +314,7 @@ fun AlbumCard(album: Album, width: Dp = 150.dp) {
 @Composable
 private fun ArtistCircle(artist: Artist) {
     val nav = LocalNavigator.current
-    Column(Modifier.width(130.dp).clickable { nav.openArtist(artist.name) }, horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.width(130.dp).pressScale { nav.openArtist(artist.name) }, horizontalAlignment = Alignment.CenterHorizontally) {
         Artwork(artist.art, Modifier.size(130.dp), CircleShape, sizeHint = 130.dp, icon = ArtistIcon)
         Spacer(Modifier.height(8.dp))
         Text(artist.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)

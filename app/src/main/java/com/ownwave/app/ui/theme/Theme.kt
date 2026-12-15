@@ -36,8 +36,10 @@ object Wave {
     val Ink = Color.White
     val Accent = Ink
     val OnAccent = Color.Black
-    val Violet = Ink
-    val Cyan = Ink
+    /** Accent for icons, play buttons, switches and the active tab. */
+    val Green = Color(0xFF1FDF64)
+    val Violet = Green
+    val Cyan = Green
     val Pink = Color(0xFFB3B3B3)
     val Background = Color(0xFF121212)
     val Surface = Color(0xFF1E1E1E)

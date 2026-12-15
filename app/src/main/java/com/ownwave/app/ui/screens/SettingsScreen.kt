@@ -155,7 +155,7 @@ private fun setOnlineArt(enabled: Boolean) {
 
 @Composable
 private fun switchColors() = SwitchDefaults.colors(
-    checkedTrackColor = Color.White, checkedThumbColor = Color.Black, uncheckedTrackColor = Wave.SurfaceHigh
+    checkedTrackColor = Wave.Green, checkedThumbColor = Color.Black, uncheckedTrackColor = Wave.SurfaceHigh
 )
 
 @Composable

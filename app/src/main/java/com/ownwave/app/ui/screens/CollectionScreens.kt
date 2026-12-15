@@ -14,6 +14,12 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.draw.shadow
 import com.ownwave.app.ui.components.LocalSnackbar
+import com.ownwave.app.ui.components.LocalSongActions
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.DeleteForever
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -104,6 +110,9 @@ fun AlbumScreen(albumId: Long, contentPadding: PaddingValues) {
     val library by OwnWaveApp.instance.music.library.collectAsState()
     val album = library.albumsById[albumId]
     if (album == null) { MissingScreen(contentPadding); return }
+    val songActions = LocalSongActions.current
+    val coverVersion by OwnWaveApp.instance.covers.version.collectAsState()
+    val hasCustom = remember(album.id, coverVersion) { OwnWaveApp.instance.covers.albumFile(album.id) != null }
     val meta = buildString {
         append(album.artist)
         if (album.year > 0) append(" • ${album.year}")
@@ -114,7 +123,11 @@ fun AlbumScreen(albumId: Long, contentPadding: PaddingValues) {
         colorArt = album.art,
         headerArt = { m -> Artwork(album.art, m, RoundedCornerShape(12.dp), sizeHint = 300.dp, icon = Icons.Rounded.Album) },
         artShape = RoundedCornerShape(12.dp),
-        actions = listOf(MenuAction("Add to playlist", Icons.AutoMirrored.Rounded.PlaylistAdd) { nav.addToPlaylist(album.songs.map { it.id }) }),
+        actions = listOf(
+            MenuAction("Add to playlist", Icons.AutoMirrored.Rounded.PlaylistAdd) { nav.addToPlaylist(album.songs.map { it.id }) },
+            MenuAction("Change cover", Icons.Rounded.Image) { songActions.pickAlbumCover(album.id) },
+        ) + (if (hasCustom) listOf(MenuAction("Reset cover", Icons.Rounded.Refresh) { OwnWaveApp.instance.covers.resetAlbum(album.id) }) else emptyList())
+            + listOf(MenuAction("Delete album from phone", Icons.Rounded.DeleteForever) { songActions.delete(album.songs) }),
     )
 }
 
@@ -229,6 +242,7 @@ fun PlaylistScreen(id: Long, contentPadding: PaddingValues) {
     if (playlist == null) { MissingScreen(contentPadding); return }
     val songs = remember(library, playlist.songIds) { playlist.songIds.mapNotNull { library.songsById[it] ?: app.song(it) } }
     var renaming by remember { mutableStateOf(false) }
+    val songActions = LocalSongActions.current
     var deleting by remember { mutableStateOf(false) }
 
     CollectionScreen(
@@ -240,9 +254,12 @@ fun PlaylistScreen(id: Long, contentPadding: PaddingValues) {
         artShape = RoundedCornerShape(12.dp),
         actions = listOf(
             MenuAction("Rename", Icons.Rounded.Edit) { renaming = true },
+            MenuAction("Change cover", Icons.Rounded.Image) { songActions.pickPlaylistCover(playlist.id) },
+            MenuAction("Reset cover", Icons.Rounded.Refresh) { app.covers.resetPlaylist(playlist.id) },
             MenuAction("Delete playlist", Icons.Rounded.Delete) { deleting = true },
         ),
         empty = { EmptyState("This playlist is empty", "Use ⋮ → Add to playlist on any song.") },
+        footer = if (playlist.missing.isNotEmpty()) ({ MissingSongs(playlist) }) else null,
         edit = remember(playlist.id) {
             EditOps(
                 onMove = { f, t -> app.playlists.move(playlist.id, f, t) },
@@ -269,6 +286,41 @@ fun PlaylistScreen(id: Long, contentPadding: PaddingValues) {
         },
         dismissButton = { TextButton(onClick = { deleting = false }) { Text("Cancel") } }
     )
+}
+
+/** Songs from an imported playlist that aren't on the phone yet, with a search button each. */
+@Composable
+private fun MissingSongs(playlist: com.ownwave.app.data.Playlist) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Column(Modifier.padding(top = 20.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Missing from your phone (${playlist.missing.size})", style = MaterialTheme.typography.titleMedium)
+                Text("They'll be added here automatically once they're on your phone.", style = MaterialTheme.typography.bodySmall, color = Wave.TextSecondary)
+            }
+            TextButton(onClick = {
+                val text = playlist.missing.joinToString("\n") { if (it.artist.isBlank()) it.title else "${it.artist} - ${it.title}" }
+                (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("Missing songs", text))
+                android.widget.Toast.makeText(ctx, "Copied list", android.widget.Toast.LENGTH_SHORT).show()
+            }) { Text("Copy list", color = Wave.Green) }
+        }
+        playlist.missing.forEach { t ->
+            Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(50.dp).background(Wave.SurfaceHigh, RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.CloudOff, null, tint = Wave.TextSecondary)
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(t.title, style = MaterialTheme.typography.bodyLarge, color = Wave.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (t.artist.isNotBlank()) Text(t.artist, style = MaterialTheme.typography.bodySmall, color = Wave.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                IconButton(onClick = { com.ownwave.app.ui.components.openUrl(ctx, searchUrl(t)) }) {
+                    Icon(Icons.Rounded.Search, "Search for ${t.title}", tint = Wave.Green)
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -397,6 +449,7 @@ private fun CollectionScreen(
                         onClick = { app.player.play(songs, i) },
                         showArt = !numbered, index = if (numbered) i + 1 else null,
                         playlistId = playlistId,
+                        modifier = Modifier.animateItem(),
                     )
                 } else {
                     ReorderableItem(reorder, key = "s${s.id}") { dragging ->
@@ -433,6 +486,8 @@ private fun CollectionScreen(
                                     modifier = Modifier.weight(1f),
                                     playlistId = playlistId,
                                     selectable = false,
+                                    onMoveUp = if (i > 0) ({ edit.onMove(i, i - 1) }) else null,
+                                    onMoveDown = if (i < songs.lastIndex) ({ edit.onMove(i, i + 1) }) else null,
                                 )
                                 Icon(
                                     Icons.Rounded.DragHandle, "Drag to move", tint = Wave.TextSecondary,

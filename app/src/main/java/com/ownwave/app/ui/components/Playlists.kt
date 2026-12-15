@@ -65,7 +65,10 @@ fun PlaylistArt(playlist: Playlist, library: Library, modifier: Modifier, shape:
         playlist.songIds.asSequence().mapNotNull { library.songsById[it] ?: OwnWaveApp.instance.song(it) }
             .distinctBy { it.art.url ?: it.albumId.toString() }.map { it.art }.take(4).toList()
     }
-    MosaicArt(arts, modifier, shape, sizeHint)
+    val version by OwnWaveApp.instance.covers.version.collectAsState()
+    val custom = remember(playlist.id, version) { OwnWaveApp.instance.covers.playlistArt(playlist.id) }
+    if (custom != null) Artwork(custom, modifier, shape, sizeHint = sizeHint)
+    else MosaicArt(arts, modifier, shape, sizeHint)
 }
 
 @Composable
@@ -168,7 +171,7 @@ fun NameDialog(title: String, initial: String, confirm: String, onDismiss: () ->
         confirmButton = {
             Button(
                 onClick = { onConfirm(value.text) }, enabled = value.text.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
+                colors = ButtonDefaults.buttonColors(containerColor = Wave.Green, contentColor = Color.Black)
             ) { Text(confirm) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }

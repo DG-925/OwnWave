@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SelectAll
@@ -59,6 +60,7 @@ fun SelectionBar(selection: SongSelection, modifier: Modifier = Modifier) {
     val nav = LocalNavigator.current
     val ctx = LocalContext.current
     val songs = selection.ids.mapNotNull { app.song(it) }
+    val actions = LocalSongActions.current
     Column(
         modifier.fillMaxWidth().padding(horizontal = 12.dp)
             .background(Color(0xFF2A2A2A), RoundedCornerShape(12.dp))
@@ -79,6 +81,7 @@ fun SelectionBar(selection: SongSelection, modifier: Modifier = Modifier) {
                 selection.clear()
             }
             BarAction(Icons.AutoMirrored.Rounded.PlaylistAdd, "Playlist") { nav.addToPlaylist(songs.map { it.id }); selection.clear() }
+            BarAction(Icons.Rounded.DeleteForever, "Delete") { actions.delete(songs); selection.clear() }
             BarAction(Icons.Rounded.FavoriteBorder, "Like") {
                 songs.forEach { if (!app.history.isLiked(it.id)) app.history.toggleLike(it.id) }
                 Toast.makeText(ctx, "Added to Liked Songs", Toast.LENGTH_SHORT).show()

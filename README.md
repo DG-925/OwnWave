@@ -16,10 +16,13 @@ A fast, good-looking offline music player for Android, built with Kotlin, Jetpac
 - **Daily mixes** ("Made for you") built from what you play most, plus a "Rediscover" row.
 - **Dark design in the style of big streaming apps**: #121212 background with cover-art colours, a full-width bottom
   bar, a cover-tinted mini player and gradient album/playlist headers (Plus Jakarta Sans).
+- **Lyrics widget** for the home screen (resizable), **delete songs** from the phone, and **custom covers** for albums
+  and playlists picked from your gallery.
 - **Rearrange and remove songs**: hold a song in a playlist, Liked Songs or the queue to drag it; swipe left to remove
   it, with Undo.
 - **Import from Spotify**: paste a public playlist/album link (or a plain "Artist - Title" list) and Own Wave builds
-  the playlist from songs already on your phone, listing the ones you're missing. It doesn't download music from
+  the playlist from songs already on your phone. The songs you're missing stay listed on the playlist (with a search
+  button each) and are added automatically once they're on your phone. It doesn't download music from
   Spotify: that music is copy-protected.
 - **All Songs** view, **multi-select** (long-press songs), **Folders** tab, and an **equalizer** with bass boost.
 - **Playlists**: create, rename, delete; add single songs or whole albums/artists; cover mosaics.

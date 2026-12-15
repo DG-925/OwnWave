@@ -11,6 +11,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -84,7 +85,8 @@ fun Artwork(
         if (previewArt != null) {
             Image(previewArt, null, contentScale = ContentScale.Crop, colorFilter = colorFilter, modifier = Modifier.fillMaxSize())
         } else if (art != null) {
-            val request = remember(art, px) {
+            val coverVersion by com.ownwave.app.OwnWaveApp.instance.covers.version.collectAsState()
+            val request = remember(art, px, coverVersion) {
                 ImageRequest.Builder(ctx).data(art).size(px).build()
             }
             AsyncImage(

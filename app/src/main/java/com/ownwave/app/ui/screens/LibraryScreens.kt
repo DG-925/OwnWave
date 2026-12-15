@@ -47,6 +47,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -222,6 +226,13 @@ fun LibraryScreen(contentPadding: PaddingValues) {
     var songSort by rememberSaveable { mutableStateOf(SongSort.Title) }
     var albumSort by rememberSaveable { mutableStateOf(AlbumSort.Title) }
     var creating by remember { mutableStateOf(false) }
+    val playlistListState = rememberLazyListState()
+    val currentPlaylists by rememberUpdatedState(playlists)
+    val playlistReorder = rememberReorderableLazyListState(playlistListState) { from, to ->
+        val f = currentPlaylists.indexOfFirst { "p${it.id}" == from.key }
+        val t = currentPlaylists.indexOfFirst { "p${it.id}" == to.key }
+        if (f >= 0 && t >= 0) app.playlists.movePlaylist(f, t)
+    }
 
     val songs = remember(library, songSort, counts) {
         when (songSort) {
@@ -260,7 +271,7 @@ fun LibraryScreen(contentPadding: PaddingValues) {
             }
         }
         when (tab) {
-            LibTab.Playlists -> LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
+            LibTab.Playlists -> LazyColumn(Modifier.fillMaxSize(), state = playlistListState, contentPadding = contentPadding) {
                 item {
                     LibraryEntry(
                         art = { m -> Box(m.background(Wave.silverGradient), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Favorite, null, tint = Color.White) } },
@@ -273,11 +284,17 @@ fun LibraryScreen(contentPadding: PaddingValues) {
                         title = "All Songs", subtitle = "Everything on your phone • ${library.songs.size} songs", onClick = { nav.openAllSongs() }
                     )
                 }
-                items(playlists, key = { it.id }) { p ->
-                    LibraryEntry(
-                        art = { m -> PlaylistArt(p, library, m, RoundedCornerShape(8.dp), 64.dp) },
-                        title = p.name, subtitle = "Playlist • ${p.songIds.size} songs", onClick = { nav.openPlaylist(p.id) }
-                    )
+                items(playlists, key = { "p${it.id}" }) { p ->
+                    ReorderableItem(playlistReorder, key = "p${p.id}") { dragging ->
+                        Box(Modifier.background(if (dragging) Wave.SurfaceHigh else Color.Transparent).longPressDraggableHandle()) {
+                            LibraryEntry(
+                                art = { m -> PlaylistArt(p, library, m, RoundedCornerShape(8.dp), 64.dp) },
+                                title = p.name,
+                                subtitle = "Playlist • ${p.songIds.size} songs" + if (p.missing.isNotEmpty()) " • ${p.missing.size} missing" else "",
+                                onClick = { nav.openPlaylist(p.id) }
+                            )
+                        }
+                    }
                 }
                 item {
                     LibraryEntry(
@@ -349,7 +366,7 @@ fun LibraryScreen(contentPadding: PaddingValues) {
 @Composable
 private fun chipColors() = FilterChipDefaults.filterChipColors(
     containerColor = Color.White.copy(alpha = 0.08f), labelColor = Wave.TextPrimary,
-    selectedContainerColor = Color.White, selectedLabelColor = Color.Black
+    selectedContainerColor = Wave.Green, selectedLabelColor = Color.Black
 )
 
 @Composable

@@ -20,6 +20,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import android.widget.Toast
@@ -49,6 +52,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -81,6 +89,21 @@ interface Navigator {
 
 val LocalNavigator = staticCompositionLocalOf<Navigator> { error("No navigator") }
 
+/** Things that need the Activity: deleting files (system confirmation) and picking pictures. */
+interface SongActions {
+    fun delete(songs: List<Song>)
+    fun pickAlbumCover(albumId: Long)
+    fun pickPlaylistCover(playlistId: Long)
+}
+
+val LocalSongActions = staticCompositionLocalOf<SongActions> {
+    object : SongActions {
+        override fun delete(songs: List<Song>) = Unit
+        override fun pickAlbumCover(albumId: Long) = Unit
+        override fun pickPlaylistCover(playlistId: Long) = Unit
+    }
+}
+
 /** App-wide snackbar (e.g. "Removed · Undo"). */
 val LocalSnackbar = staticCompositionLocalOf { androidx.compose.material3.SnackbarHostState() }
 
@@ -95,6 +118,8 @@ fun SongRow(
     index: Int? = null,
     playlistId: Long? = null,
     selectable: Boolean = true,
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
 ) {
     val selection = LocalSelection.current
     val selected = song.id in selection
@@ -123,21 +148,22 @@ fun SongRow(
         } else if (index != null) {
             Box(Modifier.width(32.dp), contentAlignment = Alignment.CenterStart) {
                 if (selected) Icon(Icons.Rounded.CheckCircle, null, tint = Wave.Cyan, modifier = Modifier.size(20.dp))
-                else if (isCurrent) Icon(Icons.Rounded.GraphicEq, null, tint = Wave.Cyan, modifier = Modifier.size(18.dp))
+                else if (isCurrent) EqualizerBars(OwnWaveApp.instance.player.state.collectAsState().value.isPlaying)
                 else Text("$index", style = MaterialTheme.typography.bodyMedium, color = Wave.TextSecondary)
             }
         }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isCurrent && showArt) {
-                    Icon(Icons.Rounded.GraphicEq, null, tint = Color.White, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
+                    val playing by OwnWaveApp.instance.player.state.collectAsState()
+                    EqualizerBars(playing.isPlaying)
+                    Spacer(Modifier.width(8.dp))
                 }
                 Text(
                     song.title,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
-                    color = if (isCurrent) Color.White else Color.White,
+                    color = if (isCurrent) Wave.Green else Color.White,
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
@@ -149,12 +175,16 @@ fun SongRow(
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }
-        if (!selection.active) SongMenuButton(song, playlistId = playlistId) else Spacer(Modifier.size(48.dp))
+        if (!selection.active) SongMenuButton(song, playlistId = playlistId, onMoveUp = onMoveUp, onMoveDown = onMoveDown) else Spacer(Modifier.size(48.dp))
     }
 }
 
 @Composable
-fun SongMenuButton(song: Song, tint: Color = Wave.TextSecondary, playlistId: Long? = null) {
+fun SongMenuButton(
+    song: Song, tint: Color = Wave.TextSecondary, playlistId: Long? = null,
+    onMoveUp: (() -> Unit)? = null, onMoveDown: (() -> Unit)? = null,
+) {
+    val actions = LocalSongActions.current
     val app = OwnWaveApp.instance
     val nav = LocalNavigator.current
     var open by remember { mutableStateOf(false) }
@@ -183,8 +213,47 @@ fun SongMenuButton(song: Song, tint: Color = Wave.TextSecondary, playlistId: Lon
             }
             MenuItem("Play next", Icons.AutoMirrored.Rounded.QueueMusic) { app.player.playNext(song); open = false }
             MenuItem("Add to queue", Icons.AutoMirrored.Rounded.PlaylistAdd) { app.player.addToQueue(song); open = false }
+            onMoveUp?.let { up -> MenuItem("Move up", Icons.Rounded.KeyboardArrowUp) { open = false; up() } }
+            onMoveDown?.let { down -> MenuItem("Move down", Icons.Rounded.KeyboardArrowDown) { open = false; down() } }
             MenuItem("Go to album", Icons.Rounded.Album) { open = false; nav.openAlbum(song.albumId) }
             MenuItem("Go to artist", Icons.Rounded.Person) { open = false; nav.openArtist(song.artist) }
+            DropdownMenuItem(
+                text = { Text("Delete from phone", color = Wave.Danger) },
+                leadingIcon = { Icon(Icons.Rounded.DeleteForever, null, tint = Wave.Danger) },
+                onClick = { open = false; actions.delete(listOf(song)) }
+            )
+        }
+    }
+}
+
+/** Click with a gentle shrink while pressed (cheap: only a graphics-layer scale). */
+fun Modifier.pressScale(onClick: () -> Unit): Modifier = composed {
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by androidx.compose.animation.core.animateFloatAsState(
+        if (pressed) 0.95f else 1f, androidx.compose.animation.core.spring(stiffness = 600f), label = "press"
+    )
+    this.graphicsLayer { scaleX = scale; scaleY = scale }
+        .clickable(interactionSource = source, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
+}
+
+/** Three little bars that dance while the song plays and rest when paused. */
+@Composable
+fun EqualizerBars(playing: Boolean, color: Color = Wave.Green, modifier: Modifier = Modifier) {
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "eq")
+    val heights = listOf(420, 300, 520).mapIndexed { i, ms ->
+        t.animateFloat(
+            0.3f, 1f,
+            androidx.compose.animation.core.infiniteRepeatable(
+                androidx.compose.animation.core.tween(ms, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                androidx.compose.animation.core.RepeatMode.Reverse,
+            ), label = "bar$i"
+        )
+    }
+    Row(modifier.size(14.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
+        heights.forEachIndexed { i, h ->
+            val v = if (playing) h.value else listOf(0.5f, 0.8f, 0.4f)[i]
+            Box(Modifier.weight(1f).fillMaxHeight(v).background(color, RoundedCornerShape(1.dp)))
         }
     }
 }
@@ -219,7 +288,7 @@ fun GradientPlayButton(onClick: () -> Unit, size: Dp = 56.dp, icon: ImageVector)
     Box(
         Modifier
             .size(size)
-            .background(Color.White, CircleShape)
+            .background(Wave.Green, CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {

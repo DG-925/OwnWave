@@ -10,6 +10,9 @@ import com.ownwave.app.data.LyricsRepository
 import com.ownwave.app.data.MusicRepository
 import com.ownwave.app.data.PlaylistStore
 import com.ownwave.app.data.PlaylistImporter
+import com.ownwave.app.data.SongDeleter
+import com.ownwave.app.data.CoverStore
+import kotlinx.coroutines.launch
 import com.ownwave.app.data.Song
 import com.ownwave.app.playback.AudioEffects
 import com.ownwave.app.data.OnlineArtwork
@@ -47,19 +50,36 @@ class OwnWaveApp : Application(), ImageLoaderFactory {
     val playlists by lazy { PlaylistStore(this, appScope) }
     val lyrics by lazy { LyricsRepository(this, http) }
     val importer by lazy { PlaylistImporter(http) }
+    val deleter by lazy { SongDeleter(this) }
+    val covers by lazy { CoverStore(this) }
+
+    /** Clean up everywhere once song files are gone. */
+    fun forgetSongs(ids: Set<Long>) {
+        playlists.removeEverywhere(ids)
+        history.forget(ids)
+        player.removeSongs(ids)
+        appScope.launch { music.scan() }
+    }
     val effects by lazy { AudioEffects(this) }
     fun song(id: Long): Song? = music.library.value.songsById[id]
 
     override fun onCreate() {
         super.onCreate()
         instance = this
+        com.ownwave.app.widget.WidgetSync.start(appScope, this)
+        // Imported playlists pick up their missing songs as soon as they appear on the phone.
+        appScope.launch {
+            music.library.collect { lib ->
+                if (lib.loaded) kotlinx.coroutines.withContext(Dispatchers.Default) { playlists.fillMissing(lib, importer) }
+            }
+        }
     }
 
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
         .okHttpClient { http }
         .components {
-            add(ArtworkFetcher.Factory(onlineArtwork))
-            add(ArtworkFetcher.KeyerImpl())
+            add(ArtworkFetcher.Factory(onlineArtwork, covers))
+            add(ArtworkFetcher.KeyerImpl(covers))
         }
         .memoryCache { MemoryCache.Builder(this).maxSizePercent(0.20).build() }
         .diskCache {

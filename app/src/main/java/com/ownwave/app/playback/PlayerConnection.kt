@@ -174,6 +174,12 @@ class PlayerConnection(
         if (from in 0 until it.mediaItemCount && to in 0 until it.mediaItemCount) it.moveMediaItem(from, to)
     }
     fun insertInQueue(index: Int, song: Song) = withController { it.addMediaItem(index.coerceIn(0, it.mediaItemCount), song.toMediaItem()) }
+    /** Removes every queued copy of these songs (e.g. after deleting the files). */
+    fun removeSongs(ids: Set<Long>) = withController { c ->
+        for (i in c.mediaItemCount - 1 downTo 0) {
+            if (c.getMediaItemAt(i).mediaId.toLongOrNull() in ids) c.removeMediaItem(i)
+        }
+    }
     fun removeFromQueue(i: Int) = withController { if (i in 0 until it.mediaItemCount) it.removeMediaItem(i) }
     fun toggleShuffle() = withController { it.shuffleModeEnabled = !it.shuffleModeEnabled }
     fun cycleRepeat() = withController {

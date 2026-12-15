@@ -70,14 +70,12 @@ jobs:
           make_latest: true
           body: |
             ## What's new
-            - **Dark mode, in the style of the big streaming apps**:
-              - Dark #121212 background with colours from the cover art
-              - New full-width bottom bar with Home, Search and Your Library
-              - Mini player tinted with the song's cover, with a like button and progress line
-              - Home: filter chips, a 2-column quick grid, Made for you mixes, Recently added, On repeat, Your top artists
-              - Album and playlist pages with a colour gradient header and a big play button
-              - Player with a big square cover, cover-coloured background and lyrics card
-            - **Rearrange and remove songs**: in playlists, Liked Songs and the queue, hold a song and drag it up or down; swipe left to remove it (with Undo)
+            - **Lyrics widget** for your home screen: resize it to any size; it shows the live lyric line, the song and play/next buttons
+            - **Delete songs from your phone**: ⋮ → Delete from phone, or select several songs → Delete
+            - **Your own covers**: on an album or playlist, ⋮ → Change cover to pick a picture (Reset cover undoes it)
+            - **Spotify import remembers missing songs**: imported playlists list the songs you don't have, with a search button for each, and add them automatically once they're on your phone
+            - **Move songs up and down**: hold and drag, or ⋮ → Move up / Move down, in playlists and Liked Songs; hold a playlist in Your Library to reorder your playlists
+            - Green accents, a pinned top bar on Home with a settings button, and smooth, light animations
 
             **Install:** download the APK below and open it on your phone (Android 8.0+).
             If you already have Own Wave, it will offer this update itself.

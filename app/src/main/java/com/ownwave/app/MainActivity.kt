@@ -60,6 +60,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
@@ -103,6 +104,12 @@ import com.ownwave.app.ui.screens.ImportUi
 import com.ownwave.app.ui.screens.EqualizerScreen
 import com.ownwave.app.ui.components.LocalSelection
 import com.ownwave.app.ui.components.LocalSnackbar
+import com.ownwave.app.ui.components.LocalSongActions
+import com.ownwave.app.ui.components.SongActions
+import com.ownwave.app.data.Song
+import com.ownwave.app.data.SongDeleter
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Snackbar
@@ -196,6 +203,9 @@ internal fun OwnWaveRoot(
     val library by app.music.library.collectAsState()
     val current = state.currentId?.let { library.songsById[it] ?: app.song(it) }
     var addToPlaylist by remember { mutableStateOf<List<Long>?>(null) }
+    // keeps the mini player's content while it slides away
+    var lastSong by remember { mutableStateOf<Song?>(null) }
+    LaunchedEffect(current) { if (current != null) lastSong = current }
     val selection = remember { SongSelection().apply { ids.addAll(initialSelection) } }
     // Leaving a screen ends multi-select.
     val backStack by nav.currentBackStackEntryAsState()
@@ -241,7 +251,93 @@ internal fun OwnWaveRoot(
     }
 
     val snackbar = remember { SnackbarHostState() }
-    CompositionLocalProvider(LocalNavigator provides navigator, LocalSelection provides selection, LocalSnackbar provides snackbar) {
+    val scope = rememberCoroutineScope()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+
+    // ---- deleting files: our confirmation (Android 8–10), then the system's where needed
+    var askDelete by remember { mutableStateOf<List<Song>?>(null) }
+    var pendingDelete by remember { mutableStateOf<List<Song>>(emptyList()) }
+    fun deleted(songs: List<Song>) {
+        app.forgetSongs(songs.map { it.id }.toSet())
+        scope.launch { snackbar.showSnackbar(if (songs.size == 1) "Deleted \"${songs[0].title}\"" else "Deleted ${songs.size} songs") }
+    }
+    fun failed(msg: String) { scope.launch { snackbar.showSnackbar(msg) } }
+    val systemConfirm = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
+        val songs = pendingDelete
+        if (r.resultCode == android.app.Activity.RESULT_OK) {
+            when (val step = app.deleter.finish(songs)) {
+                is SongDeleter.Step.Failed -> failed(step.message)
+                else -> deleted(songs)
+            }
+        }
+    }
+    fun runDelete(songs: List<Song>) {
+        pendingDelete = songs
+        when (val step = app.deleter.start(songs)) {
+            is SongDeleter.Step.Confirm -> systemConfirm.launch(IntentSenderRequest.Builder(step.sender).build())
+            SongDeleter.Step.Done -> deleted(songs)
+            is SongDeleter.Step.Failed -> failed(step.message)
+        }
+    }
+    val writePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) runDelete(pendingDelete) else failed("Storage permission is needed to delete songs")
+    }
+
+    // ---- picking a cover picture
+    var coverTarget by remember { mutableStateOf<Pair<String, Long>?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val target = coverTarget
+        if (uri != null && target != null) scope.launch {
+            val ok = if (target.first == "album") app.covers.setAlbum(target.second, uri) else app.covers.setPlaylist(target.second, uri)
+            snackbar.showSnackbar(if (ok) "Cover updated" else "Couldn't use that picture")
+        }
+    }
+
+    val songActions = remember {
+        object : SongActions {
+            override fun delete(songs: List<Song>) {
+                if (songs.isEmpty()) return
+                // Android 11+ shows its own confirmation, so only ask ourselves on older versions
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) runDelete(songs) else askDelete = songs
+            }
+            override fun pickAlbumCover(albumId: Long) {
+                coverTarget = "album" to albumId
+                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }
+            override fun pickPlaylistCover(playlistId: Long) {
+                coverTarget = "playlist" to playlistId
+                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }
+        }
+    }
+
+    askDelete?.let { songs ->
+        AlertDialog(
+            onDismissRequest = { askDelete = null },
+            containerColor = Wave.SurfaceHigh,
+            title = { Text(if (songs.size == 1) "Delete \"${songs[0].title}\"?" else "Delete ${songs.size} songs?") },
+            text = { Text("The files will be removed from your phone. This can't be undone.", color = Wave.TextSecondary) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        askDelete = null
+                        pendingDelete = songs
+                        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
+                            ContextCompat.checkSelfPermission(ctx, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+                        ) writePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                        else runDelete(songs)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Wave.Danger, contentColor = Color.White)
+                ) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { askDelete = null }) { Text("Cancel", color = Color.White) } }
+        )
+    }
+
+    CompositionLocalProvider(
+        LocalNavigator provides navigator, LocalSelection provides selection,
+        LocalSnackbar provides snackbar, LocalSongActions provides songActions,
+    ) {
         Box(Modifier.fillMaxSize()) {
             // Space for the mini player + nav bar so lists can scroll under them.
             val bottomSpace = if (current != null) 150.dp else 90.dp
@@ -293,7 +389,11 @@ internal fun OwnWaveRoot(
                     )
                 }
                 if (selection.active) SelectionBar(selection)
-                else if (current != null) MiniPlayer(current)
+                AnimatedVisibility(
+                    visible = current != null && !selection.active,
+                    enter = slideInVertically(tween(280)) { it } + fadeIn(tween(200)),
+                    exit = slideOutVertically(tween(220)) { it } + fadeOut(tween(160)),
+                ) { lastSong?.let { MiniPlayer(it) } }
                 BottomBar(nav)
             }
 
@@ -337,12 +437,13 @@ private fun BottomBar(nav: NavHostController) {
                     .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Icon(icon, null, tint = if (selected) Color.White else Wave.TextSecondary, modifier = Modifier.size(26.dp))
+                val scale by androidx.compose.animation.core.animateFloatAsState(if (selected) 1.12f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.5f), label = "tab")
+                Icon(icon, null, tint = if (selected) Wave.Green else Wave.TextSecondary, modifier = Modifier.size(26.dp).graphicsLayer { scaleX = scale; scaleY = scale })
                 Spacer(Modifier.height(3.dp))
                 Text(
                     label, style = MaterialTheme.typography.labelSmall,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    color = if (selected) Color.White else Wave.TextSecondary
+                    color = if (selected) Wave.Green else Wave.TextSecondary
                 )
             }
         }
@@ -370,7 +471,7 @@ internal fun PermissionScreen(onRequest: () -> Unit) {
         Spacer(Modifier.height(36.dp))
         Button(
             onClick = onRequest,
-            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+            colors = ButtonDefaults.buttonColors(containerColor = Wave.Green, contentColor = Color.Black),
             shape = RoundedCornerShape(50),
             modifier = Modifier.fillMaxWidth().height(54.dp)
         ) { Text("Allow access to music", style = MaterialTheme.typography.titleMedium) }
@@ -397,7 +498,7 @@ private fun UpdateDialog() {
                 }
             },
             confirmButton = {
-                Button(onClick = { scope.launch { app.updates.download(s.release) } }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
+                Button(onClick = { scope.launch { app.updates.download(s.release) } }, colors = ButtonDefaults.buttonColors(containerColor = Wave.Green, contentColor = Color.Black)) {
                     Text("Update")
                 }
             },
@@ -428,7 +529,7 @@ private fun UpdateDialog() {
                 )
             },
             confirmButton = {
-                Button(onClick = { app.updates.install(s.file) }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) { Text("Install") }
+                Button(onClick = { app.updates.install(s.file) }, colors = ButtonDefaults.buttonColors(containerColor = Wave.Green, contentColor = Color.Black)) { Text("Install") }
             },
             dismissButton = { TextButton(onClick = { app.updates.dismiss() }) { Text("Later") } }
         )

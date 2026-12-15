@@ -55,6 +55,17 @@ class PlaybackHistory(context: Context) {
         prefs.edit().putString("liked", list.joinToString(",")).apply()
     }
 
+    fun forget(ids: Set<Long>) {
+        _liked.value = _liked.value.filterNot { it in ids }
+        _recent.value = _recent.value.filterNot { it in ids }
+        _playCounts.value = _playCounts.value.filterKeys { it !in ids }
+        prefs.edit()
+            .putString("liked", _liked.value.joinToString(","))
+            .putString("recent", _recent.value.joinToString(","))
+            .putString("counts", _playCounts.value.entries.joinToString(",") { "${it.key}:${it.value}" })
+            .apply()
+    }
+
     fun saveQueue(ids: List<Long>, index: Int, positionMs: Long) {
         prefs.edit()
             .putString("queue", ids.joinToString(","))

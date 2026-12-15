@@ -38,11 +38,17 @@ class ArtworkFetcher(
     private val options: Options,
     private val imageLoader: ImageLoader,
     private val online: OnlineArtwork,
+    private val covers: CoverStore,
 ) : Fetcher {
 
     override suspend fun fetch(): FetchResult? {
         key.url?.let { url ->
             val (fetcher, _) = imageLoader.components.newFetcher(url, options, imageLoader) ?: return null
+            return fetcher.fetch()
+        }
+        // a cover the user picked wins over everything else
+        covers.albumFile(key.albumId)?.let { file ->
+            val (fetcher, _) = imageLoader.components.newFetcher(file, options, imageLoader) ?: return null
             return fetcher.fetch()
         }
         loadEmbedded()?.let { return it }
@@ -71,14 +77,16 @@ class ArtworkFetcher(
         }.getOrNull()
     }
 
-    class Factory(private val online: OnlineArtwork) : Fetcher.Factory<ArtKey> {
+    class Factory(private val online: OnlineArtwork, private val covers: CoverStore) : Fetcher.Factory<ArtKey> {
         override fun create(data: ArtKey, options: Options, imageLoader: ImageLoader): Fetcher =
-            ArtworkFetcher(data, options, imageLoader, online)
+            ArtworkFetcher(data, options, imageLoader, online, covers)
     }
 
-    class KeyerImpl : Keyer<ArtKey> {
+    class KeyerImpl(private val covers: CoverStore) : Keyer<ArtKey> {
         override fun key(data: ArtKey, options: Options): String =
-            data.url?.let { "art:$it" } ?: if (data.albumId >= 0) "art:${data.albumId}" else "art:${data.artist}|${data.album}"
+            data.url?.let { "art:$it:${data.title}" }
+                ?: covers.albumFile(data.albumId)?.let { "art:${data.albumId}:custom:${it.lastModified()}" }
+                ?: if (data.albumId >= 0) "art:${data.albumId}" else "art:${data.artist}|${data.album}"
     }
 
     companion object {

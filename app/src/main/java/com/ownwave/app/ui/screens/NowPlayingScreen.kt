@@ -270,7 +270,7 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean =
                     Icon(
                         if (isLiked) Icons.Rounded.CheckCircle else Icons.Rounded.AddCircleOutline,
                         if (isLiked) "Remove from Liked Songs" else "Add to Liked Songs",
-                        tint = Color.White,
+                        tint = if (isLiked) Wave.Green else Color.White,
                         modifier = Modifier.size(28.dp).graphicsLayer { scaleX = heartScale; scaleY = heartScale }
                     )
                 }
@@ -296,7 +296,7 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean =
                     Icon(Icons.Rounded.SkipPrevious, "Previous", modifier = Modifier.size(34.dp))
                 }
                 Box(
-                    Modifier.size(72.dp).shadow(18.dp, CircleShape).clip(CircleShape).background(Wave.Ink).clickable { app.player.togglePlay() },
+                    Modifier.size(72.dp).shadow(18.dp, CircleShape).clip(CircleShape).background(Wave.Green).clickable { app.player.togglePlay() },
                     contentAlignment = Alignment.Center
                 ) {
                     AnimatedContent(state.isPlaying, label = "pp", transitionSpec = { scaleIn() togetherWith fadeOut() }) { playing ->
@@ -395,8 +395,8 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean =
 @Composable
 private fun ToggleIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(icon, label, tint = if (on) Color.White else Color.White.copy(alpha = 0.45f))
-        Box(Modifier.padding(top = 3.dp).size(4.dp).background(if (on) Color.White else Color.Transparent, CircleShape))
+        Icon(icon, label, tint = if (on) Wave.Green else Color.White.copy(alpha = 0.6f))
+        Box(Modifier.padding(top = 3.dp).size(4.dp).background(if (on) Wave.Green else Color.Transparent, CircleShape))
     }
 }
 
@@ -411,7 +411,7 @@ private fun SeekBar(song: Song, isPlaying: Boolean, durationMs: Long) {
             progress = fraction, playing = isPlaying,
             onSeek = { app.player.seekTo((it * durationMs).toLong()) },
             onDrag = { dragging = it },
-            color = Color.White, track = Color.White.copy(alpha = 0.25f), wavy = false,
+            color = Wave.Green, track = Color.White.copy(alpha = 0.25f), wavy = false,
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             val shown = dragging?.let { (it * durationMs).toLong() } ?: position

@@ -129,7 +129,7 @@ fun MiniPlayer(song: Song, modifier: Modifier = Modifier) {
             IconButton(onClick = { app.history.toggleLike(song.id) }) {
                 Icon(
                     if (isLiked) Icons.Rounded.CheckCircle else Icons.Rounded.AddCircleOutline,
-                    if (isLiked) "Remove from Liked Songs" else "Add to Liked Songs", tint = Color.White
+                    if (isLiked) "Remove from Liked Songs" else "Add to Liked Songs", tint = if (isLiked) Wave.Green else Color.White
                 )
             }
             IconButton(onClick = { app.player.togglePlay() }) {
@@ -138,6 +138,6 @@ fun MiniPlayer(song: Song, modifier: Modifier = Modifier) {
         }
         // thin progress line along the bottom
         Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 8.dp).fillMaxWidth().height(2.dp).background(Color.White.copy(alpha = 0.25f), RoundedCornerShape(1.dp)))
-        Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 8.dp).fillMaxWidth(progress).height(2.dp).background(Color.White, RoundedCornerShape(1.dp)))
+        Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 8.dp).fillMaxWidth(progress).height(2.dp).background(Wave.Green, RoundedCornerShape(1.dp)))
     }
 }

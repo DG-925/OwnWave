@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -138,7 +139,7 @@ fun ImportScreen(contentPadding: PaddingValues, initial: ImportUi = ImportUi.Idl
                             label = { Text(label) }, shape = RoundedCornerShape(50), border = null,
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = Wave.SurfaceHigh, labelColor = Wave.TextPrimary,
-                                selectedContainerColor = Color.White,
+                                selectedContainerColor = Wave.Green,
                                 selectedLabelColor = Color.Black
                             )
                         )
@@ -168,7 +169,7 @@ fun ImportScreen(contentPadding: PaddingValues, initial: ImportUi = ImportUi.Idl
                 Spacer(Modifier.height(14.dp))
                 Button(
                     onClick = ::run, enabled = input.isNotBlank() && ui != ImportUi.Loading,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                    colors = ButtonDefaults.buttonColors(containerColor = Wave.Green, contentColor = Color.Black),
                     shape = RoundedCornerShape(50), modifier = Modifier.fillMaxWidth().height(50.dp)
                 ) {
                     if (ui == ImportUi.Loading) CircularProgressIndicator(Modifier.size(22.dp), color = Color.White, strokeWidth = 2.dp)
@@ -218,7 +219,7 @@ fun ImportScreen(contentPadding: PaddingValues, initial: ImportUi = ImportUi.Idl
                         Spacer(Modifier.height(12.dp))
                         Button(
                             onClick = {
-                                val p = app.playlists.create(name, r.matched.map { it.id })
+                                val p = app.playlists.create(name, r.matched.map { it.id }, r.missing)
                                 Toast.makeText(ctx, "Created ${p.name}", Toast.LENGTH_SHORT).show()
                                 nav.openPlaylist(p.id)
                             },
@@ -261,9 +262,12 @@ fun ImportScreen(contentPadding: PaddingValues, initial: ImportUi = ImportUi.Idl
                         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(8.dp).background(Wave.TextSecondary.copy(alpha = 0.5f), CircleShape))
                             Spacer(Modifier.width(12.dp))
-                            Column {
+                            Column(Modifier.weight(1f)) {
                                 Text(t.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 if (t.artist.isNotBlank()) Text(t.artist, style = MaterialTheme.typography.bodySmall, color = Wave.TextSecondary, maxLines = 1)
+                            }
+                            IconButton(onClick = { com.ownwave.app.ui.components.openUrl(ctx, searchUrl(t)) }) {
+                                Icon(Icons.Rounded.Search, "Search for ${t.title}", tint = Wave.Green)
                             }
                         }
                     }
@@ -274,6 +278,10 @@ fun ImportScreen(contentPadding: PaddingValues, initial: ImportUi = ImportUi.Idl
         item { Spacer(Modifier.height(24.dp)) }
     }
 }
+
+/** A web search for a song the user doesn't have yet. */
+fun searchUrl(t: com.ownwave.app.data.RemoteTrack): String =
+    "https://www.google.com/search?q=" + android.net.Uri.encode(listOf(t.artist, t.title, "song").filter { it.isNotBlank() }.joinToString(" "))
 
 // ------------------------- Equalizer -------------------------
 
@@ -313,7 +321,7 @@ fun EqualizerScreen(contentPadding: PaddingValues) {
                     Text("Equalizer", style = MaterialTheme.typography.titleMedium)
                     Text(if (eq.enabled) "On" else "Off", style = MaterialTheme.typography.bodySmall, color = Wave.TextSecondary)
                 }
-                Switch(eq.enabled, { effects.setEnabled(it) }, colors = SwitchDefaults.colors(checkedTrackColor = Color.White, checkedThumbColor = Color.Black, uncheckedTrackColor = Wave.SurfaceHigh))
+                Switch(eq.enabled, { effects.setEnabled(it) }, colors = SwitchDefaults.colors(checkedTrackColor = Wave.Green, checkedThumbColor = Color.Black, uncheckedTrackColor = Wave.SurfaceHigh))
             }
         }
         item {
@@ -324,7 +332,7 @@ fun EqualizerScreen(contentPadding: PaddingValues) {
                         shape = RoundedCornerShape(50), border = null,
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = Wave.SurfaceHigh, labelColor = Wave.TextPrimary,
-                            selectedContainerColor = Color.White, selectedLabelColor = Color.Black
+                            selectedContainerColor = Wave.Green, selectedLabelColor = Color.Black
                         )
                     )
                 }

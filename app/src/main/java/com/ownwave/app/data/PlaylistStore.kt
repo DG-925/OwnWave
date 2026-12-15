@@ -18,6 +18,8 @@ data class Playlist(
     val name: String,
     val songIds: List<Long>,
     val createdAt: Long,
+    /** Songs from an imported playlist that aren't on the phone yet. */
+    val missing: List<RemoteTrack> = emptyList(),
 )
 
 /** User playlists, saved as a small JSON file. */
@@ -28,9 +30,9 @@ class PlaylistStore(context: Context, private val scope: CoroutineScope) {
 
     fun get(id: Long): Playlist? = _playlists.value.firstOrNull { it.id == id }
 
-    fun create(name: String, songIds: List<Long> = emptyList()): Playlist {
+    fun create(name: String, songIds: List<Long> = emptyList(), missing: List<RemoteTrack> = emptyList()): Playlist {
         val id = maxOf(System.currentTimeMillis(), (_playlists.value.maxOfOrNull { it.id } ?: 0) + 1)
-        val p = Playlist(id, name.trim().ifEmpty { "My playlist" }, songIds.distinct(), System.currentTimeMillis())
+        val p = Playlist(id, name.trim().ifEmpty { "My playlist" }, songIds.distinct(), System.currentTimeMillis(), missing)
         update { listOf(p) + it }
         return p
     }
@@ -68,6 +70,36 @@ class PlaylistStore(context: Context, private val scope: CoroutineScope) {
         }
     }
 
+    /** Adds songs that have since appeared on the phone to imported playlists. Returns how many were added. */
+    fun fillMissing(library: Library, importer: PlaylistImporter): Int {
+        var added = 0
+        val withMissing = _playlists.value.filter { it.missing.isNotEmpty() }
+        if (withMissing.isEmpty() || library.songs.isEmpty()) return 0
+        val results = withMissing.associate { p -> p.id to importer.match(RemotePlaylist(p.name, p.missing), library) }
+        if (results.values.all { it.matched.isEmpty() }) return 0
+        update { list ->
+            list.map { p ->
+                val r = results[p.id] ?: return@map p
+                val newIds = r.matched.map { it.id }.filterNot { it in p.songIds }
+                added += newIds.size
+                p.copy(songIds = p.songIds + newIds, missing = r.missing)
+            }
+        }
+        return added
+    }
+
+    fun clearMissing(id: Long) = update { list -> list.map { if (it.id == id) it.copy(missing = emptyList()) else it } }
+
+    /** Drops deleted songs from every playlist. */
+    fun removeEverywhere(songIds: Set<Long>) = update { list ->
+        list.map { p -> if (p.songIds.any { it in songIds }) p.copy(songIds = p.songIds.filterNot { it in songIds }) else p }
+    }
+
+    /** Reorders the playlists themselves (Your Library). */
+    fun movePlaylist(from: Int, to: Int) = update { list ->
+        if (from !in list.indices || to !in list.indices) list else list.toMutableList().apply { add(to, removeAt(from)) }
+    }
+
     fun move(id: Long, from: Int, to: Int) = update { list ->
         list.map { p ->
             if (p.id != id || from !in p.songIds.indices || to !in p.songIds.indices) p
@@ -86,11 +118,16 @@ class PlaylistStore(context: Context, private val scope: CoroutineScope) {
         (0 until arr.length()).map { i ->
             val o = arr.getJSONObject(i)
             val ids = o.getJSONArray("songs")
+            val miss = o.optJSONArray("missing")
             Playlist(
                 id = o.getLong("id"),
                 name = o.getString("name"),
                 songIds = (0 until ids.length()).map { ids.getLong(it) },
                 createdAt = o.optLong("created"),
+                missing = if (miss == null) emptyList() else (0 until miss.length()).map {
+                    val m = miss.getJSONObject(it)
+                    RemoteTrack(m.optString("t"), m.optString("a"), m.optLong("d"))
+                },
             )
         }
     }.getOrDefault(emptyList())
@@ -99,7 +136,8 @@ class PlaylistStore(context: Context, private val scope: CoroutineScope) {
     private fun write(list: List<Playlist>) {
         val arr = JSONArray()
         list.forEach { p ->
-            arr.put(JSONObject().put("id", p.id).put("name", p.name).put("created", p.createdAt).put("songs", JSONArray(p.songIds)))
+            val miss = JSONArray().apply { p.missing.forEach { put(JSONObject().put("t", it.title).put("a", it.artist).put("d", it.durationMs)) } }
+            arr.put(JSONObject().put("id", p.id).put("name", p.name).put("created", p.createdAt).put("songs", JSONArray(p.songIds)).put("missing", miss))
         }
         val tmp = File(file.parentFile, "playlists.json.tmp")
         tmp.writeText(arr.toString())

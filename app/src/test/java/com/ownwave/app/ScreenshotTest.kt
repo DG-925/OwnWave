@@ -33,6 +33,8 @@ import com.ownwave.app.playback.EqState
 import com.ownwave.app.data.RemotePlaylist
 import com.ownwave.app.data.RemoteTrack
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import com.ownwave.app.ui.screens.LocalLyricsPreview
 import com.ownwave.app.data.LyricLine
 import com.ownwave.app.data.Lyrics
@@ -80,6 +82,13 @@ class ScreenshotTest {
             app.playlists.create("Late Night Drive", sampleLibrary.songs.filterIndexed { i, _ -> i % 3 == 0 }.map { it.id })
             app.playlists.create("Focus Flow", sampleLibrary.albums.flatMap { it.songs.take(1) }.map { it.id })
             app.playlists.create("Sunday Morning", sampleLibrary.albums[2].songs.map { it.id })
+            app.playlists.create(
+                "Road Trip (Spotify)", sampleLibrary.songs.take(4).map { it.id },
+                missing = listOf(
+                    RemoteTrack("Moonlight Avenue", "Harbor Kids", 0), RemoteTrack("Paper Planes Tonight", "Vela", 0),
+                    RemoteTrack("Glow", "Arlo North", 0),
+                )
+            )
         }
         sampleLibrary.albums.reversed().forEach { app.history.recordPlay(it.songs.first().id) }
         repeat(3) { app.history.recordPlay(sampleLibrary.songs[9].id) }
@@ -169,6 +178,13 @@ class ScreenshotTest {
         show { OwnWaveRoot(Routes.EQUALIZER) }; shot("20_equalizer")
     }
     @Test fun w_mix() { show { OwnWaveRoot("mix/0") }; shot("23_daily_mix") }
+    @Test fun y_importedPlaylist() {
+        val id = OwnWaveApp.instance.playlists.playlists.value.first { it.name.startsWith("Road Trip") }.id
+        show { OwnWaveRoot("playlist/$id") }
+        compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.2f) }
+        compose.mainClock.advanceTimeBy(1000)
+        shot("25_imported_missing")
+    }
     @Test fun l_settings() { show { OwnWaveRoot(Routes.SETTINGS) }; shot("12_settings") }
 
     // ---------------- sample data ----------------
