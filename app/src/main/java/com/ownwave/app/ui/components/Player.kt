@@ -29,6 +29,9 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.AddCircleOutline
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -71,24 +74,26 @@ fun rememberPlaybackPosition(isPlaying: Boolean, songId: Long?, intervalMs: Long
     }
 }
 
-/** Black floating bar: square cover, title, previous / play / next, thin progress line. */
+/** Compact card tinted with the cover's colour: cover, title, like, play/pause, thin progress line. */
 @Composable
 fun MiniPlayer(song: Song, modifier: Modifier = Modifier) {
     val app = OwnWaveApp.instance
     val nav = LocalNavigator.current
     val state by app.player.state.collectAsState()
+    val liked by app.history.liked.collectAsState()
     val position by rememberPlaybackPosition(state.isPlaying, song.id, 500)
     val progress = if (state.durationMs > 0) (position.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
     var dragX by remember { mutableFloatStateOf(0f) }
     val animatedDrag by animateFloatAsState(dragX, label = "drag")
-    val shape = RoundedCornerShape(24.dp)
+    val tint = com.ownwave.app.ui.screens.rememberArtColor(song.art, Color(0xFF3A3A3A))
+    val shape = RoundedCornerShape(8.dp)
 
     Box(
-        Modifier
-            .padding(horizontal = 14.dp)
+        modifier
+            .padding(horizontal = 8.dp)
             .fillMaxWidth()
-            .shadow(18.dp, shape)
-            .background(Wave.Ink, shape)
+            .clip(shape)
+            .background(androidx.compose.ui.graphics.lerp(tint, Color.Black, 0.35f))
             .clickable { nav.openNowPlaying() }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
@@ -101,7 +106,7 @@ fun MiniPlayer(song: Song, modifier: Modifier = Modifier) {
             }
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 10.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+            Modifier.fillMaxWidth().padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             AnimatedContent(
@@ -112,27 +117,27 @@ fun MiniPlayer(song: Song, modifier: Modifier = Modifier) {
                 label = "mini"
             ) { s ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Artwork(s.art, Modifier.size(44.dp), RoundedCornerShape(12.dp), sizeHint = 44.dp)
-                    Spacer(Modifier.width(12.dp))
+                    Artwork(s.art, Modifier.size(40.dp), RoundedCornerShape(4.dp), sizeHint = 40.dp)
+                    Spacer(Modifier.width(10.dp))
                     Column {
                         Text(s.title, style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(s.artist, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(s.artist, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
-            IconButton(onClick = { app.player.previous() }) { Icon(Icons.Rounded.SkipPrevious, "Previous", tint = Color.White) }
-            Box(
-                Modifier.size(42.dp).background(Color.White, CircleShape).clickable { app.player.togglePlay() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play/pause", tint = Wave.Ink, modifier = Modifier.size(24.dp))
+            val isLiked = song.id in liked
+            IconButton(onClick = { app.history.toggleLike(song.id) }) {
+                Icon(
+                    if (isLiked) Icons.Rounded.CheckCircle else Icons.Rounded.AddCircleOutline,
+                    if (isLiked) "Remove from Liked Songs" else "Add to Liked Songs", tint = Color.White
+                )
             }
-            IconButton(onClick = { app.player.next() }, enabled = state.hasNext) {
-                Icon(Icons.Rounded.SkipNext, "Next", tint = Color.White)
+            IconButton(onClick = { app.player.togglePlay() }) {
+                Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play/pause", tint = Color.White, modifier = Modifier.size(30.dp))
             }
         }
-        // progress line along the bottom edge
-        Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 22.dp, vertical = 5.dp).fillMaxWidth().height(2.dp).background(Color.White.copy(alpha = 0.18f), RoundedCornerShape(1.dp)))
-        Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 22.dp, vertical = 5.dp).fillMaxWidth(progress).height(2.dp).background(Color.White, RoundedCornerShape(1.dp)))
+        // thin progress line along the bottom
+        Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 8.dp).fillMaxWidth().height(2.dp).background(Color.White.copy(alpha = 0.25f), RoundedCornerShape(1.dp)))
+        Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 8.dp).fillMaxWidth(progress).height(2.dp).background(Color.White, RoundedCornerShape(1.dp)))
     }
 }

@@ -114,7 +114,7 @@ fun LyricsPill(song: Song, isPlaying: Boolean, modifier: Modifier, onClick: () -
             .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Rounded.Lyrics, null, modifier = Modifier.size(18.dp), tint = if (enabled) Color.Black else Wave.TextSecondary)
+        Icon(Icons.Rounded.Lyrics, null, modifier = Modifier.size(18.dp), tint = if (enabled) Color.White else Wave.TextSecondary)
         Spacer(Modifier.width(8.dp))
         Text(
             line, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
@@ -147,7 +147,7 @@ fun LyricsView(song: Song, isPlaying: Boolean, color: Color, onClose: () -> Unit
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.verticalScroll(rememberScrollState()).padding(24.dp)
                 )
-                null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.Black) }
+                null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
                 else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("No lyrics for this song", color = Wave.TextSecondary)
                 }
@@ -177,7 +177,7 @@ private fun SyncedLyrics(song: Song, lines: List<LyricLine>, isPlaying: Boolean,
                     drawContent()
                     // fade lines in/out at the top and bottom edges
                     drawRect(
-                        Brush.verticalGradient(0f to Color.Transparent, 0.08f to Color.White, 0.85f to Color.White, 1f to Color.Transparent),
+                        Brush.verticalGradient(0f to Color.Transparent, 0.08f to Color.Black, 0.85f to Color.Black, 1f to Color.Transparent),
                         blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
                     )
                 }
@@ -186,7 +186,7 @@ private fun SyncedLyrics(song: Song, lines: List<LyricLine>, isPlaying: Boolean,
                 val active = i == current
                 val passed = i < current
                 val alpha by animateFloatAsState(if (active) 1f else if (passed) 0.45f else 0.6f, tween(300), label = "a")
-                val c by animateColorAsState(if (active) Color.Black else Wave.TextPrimary, label = "c")
+                val c by animateColorAsState(if (active) Color.White else Wave.TextPrimary, label = "c")
                 Text(
                     line.text.ifBlank { "♪" },
                     style = MaterialTheme.typography.headlineSmall.copy(lineHeight = 34.sp),
@@ -218,7 +218,7 @@ fun SleepTimerButton(onClick: () -> Unit) {
         Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onClick).padding(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Rounded.Bedtime, "Sleep timer", tint = if (timer != null) Color.Black else Color.Black.copy(alpha = 0.55f))
+        Icon(Icons.Rounded.Bedtime, "Sleep timer", tint = if (timer != null) Color.White else Color.White.copy(alpha = 0.55f))
         remaining?.let {
             Spacer(Modifier.width(4.dp))
             Text(it, style = MaterialTheme.typography.labelMedium, color = Wave.Cyan)
@@ -261,7 +261,7 @@ private fun SheetOption(text: String, selected: Boolean, color: Color = Wave.Tex
 
 /** Glass card at the bottom of the player with the current and next lyric line. */
 @Composable
-fun LyricsCard(song: Song, isPlaying: Boolean, onOpen: () -> Unit, onQueue: () -> Unit, onSleep: () -> Unit = {}) {
+fun LyricsCard(song: Song, isPlaying: Boolean, onOpen: () -> Unit, onQueue: () -> Unit, onSleep: () -> Unit = {}, color: Color = Wave.SurfaceHigh) {
     val lyrics = rememberLyrics(song)
     val position by rememberPlaybackPosition(isPlaying, song.id, 300)
     val (now, next) = when (lyrics) {
@@ -278,12 +278,11 @@ fun LyricsCard(song: Song, isPlaying: Boolean, onOpen: () -> Unit, onQueue: () -
     val enabled = lyrics is Lyrics.Synced || lyrics is Lyrics.Plain
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp)
-            .shadow(12.dp, RoundedCornerShape(26.dp), ambientColor = Color.Black.copy(alpha = 0.12f), spotColor = Color.Black.copy(alpha = 0.12f))
-            .background(Color.White, RoundedCornerShape(26.dp))
+            .background(color, RoundedCornerShape(16.dp))
             .clickable(enabled = enabled, onClick = onOpen)
             .padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 14.dp)
     ) {
-        Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp).size(width = 36.dp, height = 4.dp).background(Color.Black.copy(alpha = 0.25f), RoundedCornerShape(2.dp)))
+        Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp).size(width = 36.dp, height = 4.dp).background(Color.White.copy(alpha = 0.25f), RoundedCornerShape(2.dp)))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Lyrics", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
             SleepTimerButton(onSleep)

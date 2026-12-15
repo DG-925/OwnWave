@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -85,11 +86,6 @@ import com.ownwave.app.ui.screens.LikedScreen
 import com.ownwave.app.ui.screens.NowPlayingScreen
 import com.ownwave.app.ui.screens.PlaylistScreen
 import com.ownwave.app.ui.screens.MixScreen
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.haze
-import dev.chrisbanes.haze.hazeChild
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material.icons.rounded.Favorite
@@ -106,6 +102,10 @@ import com.ownwave.app.ui.screens.ImportScreen
 import com.ownwave.app.ui.screens.ImportUi
 import com.ownwave.app.ui.screens.EqualizerScreen
 import com.ownwave.app.ui.components.LocalSelection
+import com.ownwave.app.ui.components.LocalSnackbar
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.Snackbar
 import com.ownwave.app.ui.components.SelectionBar
 import com.ownwave.app.ui.components.SongSelection
 import androidx.activity.compose.BackHandler
@@ -126,8 +126,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
         val app = application as OwnWaveApp
@@ -197,7 +197,6 @@ internal fun OwnWaveRoot(
     val current = state.currentId?.let { library.songsById[it] ?: app.song(it) }
     var addToPlaylist by remember { mutableStateOf<List<Long>?>(null) }
     val selection = remember { SongSelection().apply { ids.addAll(initialSelection) } }
-    val hazeState = remember { HazeState() }
     // Leaving a screen ends multi-select.
     val backStack by nav.currentBackStackEntryAsState()
     val lastScreen = remember { arrayOfNulls<String>(1) }
@@ -241,14 +240,15 @@ internal fun OwnWaveRoot(
         }
     }
 
-    CompositionLocalProvider(LocalNavigator provides navigator, LocalSelection provides selection) {
+    val snackbar = remember { SnackbarHostState() }
+    CompositionLocalProvider(LocalNavigator provides navigator, LocalSelection provides selection, LocalSnackbar provides snackbar) {
         Box(Modifier.fillMaxSize()) {
             // Space for the mini player + nav bar so lists can scroll under them.
-            val bottomSpace = if (current != null) 170.dp else 100.dp
+            val bottomSpace = if (current != null) 150.dp else 90.dp
             val padding = PaddingValues(bottom = bottomSpace)
             NavHost(
                 nav, startDestination = startRoute,
-                modifier = Modifier.fillMaxSize().haze(hazeState),
+                modifier = Modifier.fillMaxSize(),
                 enterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(260)) { it / 12 } },
                 exitTransition = { fadeOut(tween(180)) },
                 popEnterTransition = { fadeIn(tween(220)) },
@@ -279,24 +279,22 @@ internal fun OwnWaveRoot(
                 }
             }
 
-            // Bottom: floating glass mini player + floating pill navigation.
-            val glassStyle = HazeStyle(
-                backgroundColor = Wave.Background,
-                tint = HazeTint(Color.White.copy(alpha = 0.72f)),
-                blurRadius = 26.dp,
-                noiseFactor = 0.05f,
-            )
-            Box(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(110.dp)
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Wave.Background.copy(alpha = 0.85f))))
-            )
+            // Bottom: mini player card above a full-width tab bar that fades to black.
             Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .background(Brush.verticalGradient(0f to Color.Transparent, 0.35f to Color.Black.copy(alpha = 0.85f), 1f to Color.Black))
+                    .padding(top = 24.dp)
             ) {
+                SnackbarHost(snackbar) { data ->
+                    Snackbar(
+                        data, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        shape = RoundedCornerShape(8.dp), containerColor = Color.White, contentColor = Color.Black,
+                        actionColor = Color.Black,
+                    )
+                }
                 if (selection.active) SelectionBar(selection)
-                else if (current != null) MiniPlayer(current, Modifier.hazeChild(hazeState, RoundedCornerShape(30.dp), glassStyle))
-                BottomBar(nav, Modifier.hazeChild(hazeState, RoundedCornerShape(50), glassStyle))
+                else if (current != null) MiniPlayer(current)
+                BottomBar(nav)
             }
 
             AnimatedVisibility(
@@ -313,36 +311,39 @@ internal fun OwnWaveRoot(
 }
 
 @Composable
-private fun BottomBar(nav: NavHostController, glass: Modifier) {
+private fun BottomBar(nav: NavHostController) {
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val tabs = listOf(
         Triple(Routes.HOME, "Home", Icons.Rounded.Home),
         Triple(Routes.SEARCH, "Search", Icons.Rounded.Search),
-        Triple(Routes.LIBRARY, "Library", Icons.Rounded.LibraryMusic),
-        Triple(Routes.LIKED, "Liked", Icons.Rounded.Favorite),
+        Triple(Routes.LIBRARY, "Your Library", Icons.Rounded.LibraryMusic),
     )
     Row(
-        Modifier.padding(horizontal = 56.dp).fillMaxWidth().then(glass)
-            .glass(RoundedCornerShape(50), 0.04f).padding(6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 6.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
         tabs.forEach { (r, label, icon) ->
             val selected = route == r
-            val bg by animateColorAsState(if (selected) Color.Black else Color.Transparent, label = "tab")
-            Box(
-                Modifier.size(50.dp).clip(CircleShape).background(bg)
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
                     .clickable {
                         nav.navigate(r) {
                             popUpTo(nav.graph.findStartDestination().id) { saveState = true }
                             launchSingleTop = true
                             restoreState = true
                         }
-                    },
-                contentAlignment = Alignment.Center
+                    }
+                    .padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Icon(icon, label, tint = if (selected) Color.White else Wave.TextSecondary)
+                Icon(icon, null, tint = if (selected) Color.White else Wave.TextSecondary, modifier = Modifier.size(26.dp))
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    label, style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    color = if (selected) Color.White else Wave.TextSecondary
+                )
             }
         }
     }
@@ -352,7 +353,7 @@ private fun BottomBar(nav: NavHostController, glass: Modifier) {
 internal fun PermissionScreen(onRequest: () -> Unit) {
     Column(
         Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFFE6E3DE), Wave.Background)))
+            .background(Brush.verticalGradient(listOf(Color(0xFF2A2A2A), Wave.Background)))
             .navigationBarsPadding()
             .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -369,7 +370,7 @@ internal fun PermissionScreen(onRequest: () -> Unit) {
         Spacer(Modifier.height(36.dp))
         Button(
             onClick = onRequest,
-            colors = ButtonDefaults.buttonColors(containerColor = Color.Black, contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
             shape = RoundedCornerShape(50),
             modifier = Modifier.fillMaxWidth().height(54.dp)
         ) { Text("Allow access to music", style = MaterialTheme.typography.titleMedium) }
@@ -396,7 +397,7 @@ private fun UpdateDialog() {
                 }
             },
             confirmButton = {
-                Button(onClick = { scope.launch { app.updates.download(s.release) } }, colors = ButtonDefaults.buttonColors(containerColor = Color.Black, contentColor = Color.White)) {
+                Button(onClick = { scope.launch { app.updates.download(s.release) } }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
                     Text("Update")
                 }
             },
@@ -427,7 +428,7 @@ private fun UpdateDialog() {
                 )
             },
             confirmButton = {
-                Button(onClick = { app.updates.install(s.file) }, colors = ButtonDefaults.buttonColors(containerColor = Color.Black, contentColor = Color.White)) { Text("Install") }
+                Button(onClick = { app.updates.install(s.file) }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) { Text("Install") }
             },
             dismissButton = { TextButton(onClick = { app.updates.dismiss() }) { Text("Later") } }
         )

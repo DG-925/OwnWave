@@ -86,7 +86,7 @@ fun SettingsScreen(contentPadding: PaddingValues) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(Modifier.size(52.dp).background(Wave.silverGradient, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.GraphicEq, null, tint = Color.White, modifier = Modifier.size(26.dp))
+                Icon(Icons.Rounded.GraphicEq, null, tint = Color.Black, modifier = Modifier.size(26.dp))
             }
             Spacer(Modifier.width(14.dp))
             Column {
@@ -155,7 +155,7 @@ private fun setOnlineArt(enabled: Boolean) {
 
 @Composable
 private fun switchColors() = SwitchDefaults.colors(
-    checkedTrackColor = Color.Black, checkedThumbColor = Color.White, uncheckedTrackColor = Wave.SurfaceHigh
+    checkedTrackColor = Color.White, checkedThumbColor = Color.Black, uncheckedTrackColor = Wave.SurfaceHigh
 )
 
 @Composable

@@ -170,6 +170,10 @@ class PlayerConnection(
     fun previous() = withController { it.seekToPrevious() }
     fun seekTo(ms: Long) = withController { it.seekTo(ms) }
     fun skipToQueueIndex(i: Int) = withController { if (i in 0 until it.mediaItemCount) { it.seekToDefaultPosition(i); it.play() } }
+    fun moveInQueue(from: Int, to: Int) = withController {
+        if (from in 0 until it.mediaItemCount && to in 0 until it.mediaItemCount) it.moveMediaItem(from, to)
+    }
+    fun insertInQueue(index: Int, song: Song) = withController { it.addMediaItem(index.coerceIn(0, it.mediaItemCount), song.toMediaItem()) }
     fun removeFromQueue(i: Int) = withController { if (i in 0 until it.mediaItemCount) it.removeMediaItem(i) }
     fun toggleShuffle() = withController { it.shuffleModeEnabled = !it.shuffleModeEnabled }
     fun cycleRepeat() = withController {

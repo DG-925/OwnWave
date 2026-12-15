@@ -9,8 +9,8 @@ plugins {
 
 // Single source of truth for the app version. Bump both before each release,
 // then tag the commit as v<versionName> (e.g. v1.0.1).
-val appVersionCode = 6
-val appVersionName = "1.5.0"
+val appVersionCode = 7
+val appVersionName = "1.6.0"
 
 android {
     namespace = "com.ownwave.app"
@@ -100,7 +100,7 @@ dependencies {
     implementation("androidx.media3:media3-session:$media3")
 
     implementation("io.coil-kt:coil-compose:2.7.0")
-    implementation("dev.chrisbanes.haze:haze:1.1.1")
+    implementation("sh.calvin.reorderable:reorderable:2.4.3")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.9.0")

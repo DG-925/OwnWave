@@ -61,8 +61,8 @@ fun SelectionBar(selection: SongSelection, modifier: Modifier = Modifier) {
     val songs = selection.ids.mapNotNull { app.song(it) }
     Column(
         modifier.fillMaxWidth().padding(horizontal = 12.dp)
-            .background(Color.White, RoundedCornerShape(26.dp))
-            .glass(RoundedCornerShape(26.dp), 0.06f)
+            .background(Color(0xFF2A2A2A), RoundedCornerShape(12.dp))
+            .glass(RoundedCornerShape(12.dp), 0.0f)
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { selection.clear() }) { Icon(Icons.Rounded.Close, "Cancel") }

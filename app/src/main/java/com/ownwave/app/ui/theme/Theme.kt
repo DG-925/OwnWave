@@ -6,7 +6,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -28,59 +28,62 @@ import androidx.compose.ui.unit.sp
 import com.ownwave.app.R
 
 /**
- * Light monochrome palette: warm off-white canvas, white cards, black ink and black accents.
+ * Dark palette in the style of big streaming apps: #121212 canvas, #1E1E1E cards, white text and accents.
  * (Names are kept from the earlier dark theme so every screen picks the new look up.)
  */
 object Wave {
-    val Ink = Color(0xFF111111)
+    /** "Ink" is the main content/accent colour: white on the dark theme. */
+    val Ink = Color.White
     val Accent = Ink
-    val OnAccent = Color.White
+    val OnAccent = Color.Black
     val Violet = Ink
     val Cyan = Ink
-    val Pink = Color(0xFF555555)
-    val Background = Color(0xFFF2F1EE)
-    val Surface = Color.White
-    val SurfaceHigh = Color(0xFFE7E5E1)
-    val TextPrimary = Ink
-    val TextSecondary = Color(0xFF6E6E6E)
-    val Danger = Color(0xFFE5393B)
-    val Heart = Color(0xFFE63B2E)
-    val brush = Brush.linearGradient(listOf(Color(0xFF2A2A2A), Color(0xFF0E0E0E)))
-    val GlassFill = Color.White
-    val GlassBorder = Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.06f), Color.Black.copy(alpha = 0.03f)))
+    val Pink = Color(0xFFB3B3B3)
+    val Background = Color(0xFF121212)
+    val Surface = Color(0xFF1E1E1E)
+    val SurfaceHigh = Color(0xFF2A2A2A)
+    val TextPrimary = Color.White
+    val TextSecondary = Color(0xFFB3B3B3)
+    val Danger = Color(0xFFE5484D)
+    val Heart = Color.White
+    val brush = Brush.linearGradient(listOf(Color(0xFF4A4A4A), Color(0xFF1E1E1E)))
+    val GlassFill = Color(0xFF1E1E1E)
+    val GlassBorder = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.02f)))
     /** Generated art for playlists, folders and placeholders. */
-    val greyGradient = Brush.linearGradient(listOf(Color(0xFFE9E7E3), Color(0xFFD2CFC9)))
-    val silverGradient = Brush.linearGradient(listOf(Color(0xFF2B2B2B), Color(0xFF0C0C0C)))
+    val greyGradient = Brush.linearGradient(listOf(Color(0xFF3E3E3E), Color(0xFF242424)))
+    val silverGradient = Brush.linearGradient(listOf(Color(0xFF5B4AA8), Color(0xFFB7B0D9)))
 
     fun desaturate(amount: Float): ColorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(amount) })
 }
 
-/** A soft white card with a hairline edge (the light version of the old glass panels). */
+/** A dark card surface (#1E1E1E-ish), slightly lighter with a higher [alpha]. */
 fun Modifier.glass(shape: Shape = RoundedCornerShape(16.dp), alpha: Float = 0.07f, border: Dp = 0.7.dp): Modifier =
-    this.clip(shape).background(Color.White.copy(alpha = (0.80f + alpha).coerceAtMost(1f)), shape).border(border, Wave.GlassBorder, shape)
+    this.clip(shape).background(Color.White.copy(alpha = (0.03f + alpha).coerceAtMost(0.3f)), shape).border(border, Wave.GlassBorder, shape)
 
-private val colors = lightColorScheme(
-    primary = Wave.Ink,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFE7E5E1),
-    onPrimaryContainer = Wave.Ink,
-    secondary = Color(0xFF444444),
-    onSecondary = Color.White,
-    tertiary = Color(0xFF666666),
+private val colors = darkColorScheme(
+    primary = Color.White,
+    onPrimary = Color.Black,
+    primaryContainer = Color(0xFF2A2A2A),
+    onPrimaryContainer = Color.White,
+    secondary = Color(0xFFB3B3B3),
+    onSecondary = Color.Black,
+    tertiary = Color(0xFF9A9A9A),
     background = Wave.Background,
-    onBackground = Wave.Ink,
+    onBackground = Color.White,
     surface = Wave.Background,
-    onSurface = Wave.Ink,
+    onSurface = Color.White,
     surfaceVariant = Wave.SurfaceHigh,
     onSurfaceVariant = Wave.TextSecondary,
-    surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFF8F7F5),
-    surfaceContainer = Color.White,
-    surfaceContainerHigh = Color.White,
-    surfaceContainerHighest = Color(0xFFEDEBE7),
-    outline = Color(0xFFCFCCC7),
-    outlineVariant = Color(0xFFE3E0DC),
+    surfaceContainerLowest = Color(0xFF0C0C0C),
+    surfaceContainerLow = Color(0xFF181818),
+    surfaceContainer = Wave.Surface,
+    surfaceContainerHigh = Color(0xFF282828),
+    surfaceContainerHighest = Color(0xFF333333),
+    outline = Color(0xFF535353),
+    outlineVariant = Color(0xFF2E2E2E),
     error = Wave.Danger,
+    inverseSurface = Color.White,
+    inverseOnSurface = Color.Black,
 )
 
 @OptIn(ExperimentalTextApi::class)

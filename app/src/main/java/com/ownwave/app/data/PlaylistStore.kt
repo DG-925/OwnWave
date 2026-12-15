@@ -60,6 +60,14 @@ class PlaylistStore(context: Context, private val scope: CoroutineScope) {
         list.map { if (it.id == id) it.copy(songIds = it.songIds - songId) else it }
     }
 
+    /** Puts a song back at a position (used by Undo). */
+    fun insert(id: Long, index: Int, songId: Long) = update { list ->
+        list.map { p ->
+            if (p.id != id || songId in p.songIds) p
+            else p.copy(songIds = p.songIds.toMutableList().apply { add(index.coerceIn(0, size), songId) })
+        }
+    }
+
     fun move(id: Long, from: Int, to: Int) = update { list ->
         list.map { p ->
             if (p.id != id || from !in p.songIds.indices || to !in p.songIds.indices) p

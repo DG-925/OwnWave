@@ -59,8 +59,9 @@ fun WavySeekBar(
     onSeek: (Float) -> Unit,
     modifier: Modifier = Modifier,
     onDrag: (Float?) -> Unit = {},
-    color: Color = Color.Black,
-    track: Color = Color.Black.copy(alpha = 0.22f),
+    color: Color = Color.White,
+    track: Color = Color.White.copy(alpha = 0.22f),
+    wavy: Boolean = true,
 ) {
     val phase by rememberInfiniteTransition(label = "wave").animateFloat(
         0f, (2 * PI).toFloat(), infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Restart), label = "phase"
@@ -69,7 +70,7 @@ fun WavySeekBar(
     val seek by rememberUpdatedState(onSeek)
     val dragCb by rememberUpdatedState(onDrag)
     val shown = (drag ?: progress).coerceIn(0f, 1f)
-    val amp by androidx.compose.animation.core.animateFloatAsState(if (playing && drag == null) 1f else 0f, label = "amp")
+    val amp by androidx.compose.animation.core.animateFloatAsState(if (wavy && playing && drag == null) 1f else 0f, label = "amp")
 
     Canvas(
         modifier.fillMaxWidth().height(28.dp)
@@ -89,7 +90,7 @@ fun WavySeekBar(
     ) {
         val cy = size.height / 2
         val x = size.width * shown
-        val stroke = 3.5.dp.toPx()
+        val stroke = (if (wavy) 3.5.dp else 3.dp).toPx()
         // remaining track: flat
         drawLine(track, Offset(x, cy), Offset(size.width, cy), stroke, StrokeCap.Round)
         // played part: wave

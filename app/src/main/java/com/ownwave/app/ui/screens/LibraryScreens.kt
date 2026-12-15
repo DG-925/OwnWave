@@ -116,8 +116,8 @@ fun SearchScreen(contentPadding: PaddingValues) {
                         if (query.isEmpty()) Text("Songs, albums or artists", color = Wave.TextSecondary)
                         BasicTextField(
                             value = query, onValueChange = { query = it }, singleLine = true,
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.Black),
-                            cursorBrush = SolidColor(Color.Black),
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.White),
+                            cursorBrush = SolidColor(Color.White),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -172,8 +172,10 @@ fun SearchScreen(contentPadding: PaddingValues) {
 private fun BrowseGrid(albums: List<Album>) {
     val nav = LocalNavigator.current
     val gradients = listOf(
-        listOf(Color(0xFFFFFFFF), Color(0xFFECE9E4)), listOf(Color(0xFFF4F2EE), Color(0xFFE2DED8)),
-        listOf(Color(0xFFECE9E4), Color(0xFFDAD6CF)), listOf(Color(0xFFFFFFFF), Color(0xFFE4E0DA)),
+        listOf(Color(0xFFE13300), Color(0xFFB02A00)), listOf(Color(0xFF1E3264), Color(0xFF152447)),
+        listOf(Color(0xFF8D67AB), Color(0xFF6A4C82)), listOf(Color(0xFF148A08), Color(0xFF0E6306)),
+        listOf(Color(0xFFBA5D07), Color(0xFF8C4605)), listOf(Color(0xFF477D95), Color(0xFF355E70)),
+        listOf(Color(0xFFE8115B), Color(0xFFAE0D44)), listOf(Color(0xFF503750), Color(0xFF3C293C)),
     )
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         albums.chunked(2).forEachIndexed { row, pair ->
@@ -181,7 +183,7 @@ private fun BrowseGrid(albums: List<Album>) {
                 pair.forEachIndexed { col, album ->
                     val g = gradients[(row * 2 + col) % gradients.size]
                     Box(
-                        Modifier.weight(1f).height(100.dp).clip(RoundedCornerShape(22.dp))
+                        Modifier.weight(1f).height(100.dp).clip(RoundedCornerShape(8.dp))
                             .background(Brush.linearGradient(g)).clickable { nav.openAlbum(album.id) }
                     ) {
                         Text(
@@ -261,13 +263,13 @@ fun LibraryScreen(contentPadding: PaddingValues) {
             LibTab.Playlists -> LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
                 item {
                     LibraryEntry(
-                        art = { m -> Box(m.background(Wave.brush), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Favorite, null, tint = Color.White) } },
+                        art = { m -> Box(m.background(Wave.silverGradient), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Favorite, null, tint = Color.White) } },
                         title = "Liked Songs", subtitle = "Playlist • ${liked.size} songs", onClick = { nav.openLiked() }
                     )
                 }
                 item {
                     LibraryEntry(
-                        art = { m -> Box(m.background(Wave.greyGradient), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.LibraryMusic, null, tint = Color.Black) } },
+                        art = { m -> Box(m.background(Wave.greyGradient), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.LibraryMusic, null, tint = Color.White) } },
                         title = "All Songs", subtitle = "Everything on your phone • ${library.songs.size} songs", onClick = { nav.openAllSongs() }
                     )
                 }
@@ -285,7 +287,7 @@ fun LibraryScreen(contentPadding: PaddingValues) {
                 }
                 item {
                     LibraryEntry(
-                        art = { m -> Box(m.background(Wave.greyGradient), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Link, null, tint = Color.Black) } },
+                        art = { m -> Box(m.background(Wave.greyGradient), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Link, null, tint = Color.White) } },
                         title = "Import from Spotify", subtitle = "Rebuild a playlist from songs on your phone", onClick = { nav.openImport() }
                     )
                 }
@@ -326,7 +328,7 @@ fun LibraryScreen(contentPadding: PaddingValues) {
             LibTab.Folders -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = contentPadding.calculateBottomPadding())) {
                 items(library.folders.entries.toList(), key = { it.key }) { (path, list) ->
                     LibraryEntry(
-                        art = { m -> Box(m.background(Wave.greyGradient), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Folder, null, tint = Color.Black) } },
+                        art = { m -> Box(m.background(Wave.greyGradient), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Folder, null, tint = Color.White) } },
                         title = path.substringAfterLast('/'), subtitle = "$path • ${list.size} songs", onClick = { nav.openFolder(path) }
                     )
                 }
@@ -346,8 +348,8 @@ fun LibraryScreen(contentPadding: PaddingValues) {
 
 @Composable
 private fun chipColors() = FilterChipDefaults.filterChipColors(
-    containerColor = Color.Black.copy(alpha = 0.08f), labelColor = Wave.TextPrimary,
-    selectedContainerColor = Color.Black, selectedLabelColor = Color.White
+    containerColor = Color.White.copy(alpha = 0.08f), labelColor = Wave.TextPrimary,
+    selectedContainerColor = Color.White, selectedLabelColor = Color.Black
 )
 
 @Composable
@@ -379,7 +381,7 @@ private fun LibraryEntry(art: @Composable (Modifier) -> Unit, title: String, sub
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        art(Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)))
+        art(Modifier.size(64.dp).clip(RoundedCornerShape(6.dp)))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)

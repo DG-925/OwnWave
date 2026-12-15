@@ -93,6 +93,16 @@ import com.ownwave.app.data.ArtKey
 import com.ownwave.app.data.Song
 import com.ownwave.app.data.formatDuration
 import com.ownwave.app.ui.components.Artwork
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.AddCircleOutline
+import androidx.compose.runtime.rememberUpdatedState
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 import com.ownwave.app.ui.components.WavySeekBar
 import com.ownwave.app.ui.components.scallopShape
 import com.ownwave.app.ui.components.rememberSpin
@@ -111,22 +121,22 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Keeps just a hint of the cover's hue so the UI stays black & white. */
+/** Softens the cover's colour a little so white text always reads well on it. */
 private fun mono(c: Color): Color {
     val l = 0.299f * c.red + 0.587f * c.green + 0.114f * c.blue
-    return lerp(Color(l, l, l), c, 0.18f)
+    return lerp(Color(l, l, l), c, 0.8f)
 }
 
 /** Extracts a mood color from the cover art, darkened so white text stays readable. */
 @Composable
-fun rememberArtColor(art: ArtKey?, fallback: Color = Color(0xFFE4E1DC)): Color {
+fun rememberArtColor(art: ArtKey?, fallback: Color = Color(0xFF3B3B3B)): Color {
     val ctx = LocalContext.current
     val preview = LocalArtPreview.current
     if (preview != null) {
         return remember(art) {
             art?.let(preview)?.asAndroidBitmap()?.let { bmp ->
                 val p = Palette.from(bmp).generate()
-                (p.vibrantSwatch ?: p.dominantSwatch)?.let { mono(lerp(Color(it.rgb), Color.White, 0.35f)) }
+                (p.vibrantSwatch ?: p.dominantSwatch)?.let { mono(lerp(Color(it.rgb), Color.Black, 0.35f)) }
             } ?: fallback
         }
     }
@@ -140,7 +150,7 @@ fun rememberArtColor(art: ArtKey?, fallback: Color = Color(0xFFE4E1DC)): Color {
         color = if (bmp == null) fallback else withContext(Dispatchers.Default) {
             val p = Palette.from(bmp).maximumColorCount(16).generate()
             val swatch = p.vibrantSwatch ?: p.darkVibrantSwatch ?: p.dominantSwatch ?: p.mutedSwatch
-            swatch?.let { mono(lerp(Color(it.rgb), Color.White, 0.35f)) } ?: fallback
+            swatch?.let { mono(lerp(Color(it.rgb), Color.Black, 0.35f)) } ?: fallback
         }
     }
     return animateColorAsState(color, tween(600), label = "artColor").value
@@ -189,52 +199,42 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean =
                 }
             }
     ) {
-        ArtBackdrop(song.art, Modifier.matchParentSize(), dim = 0.45f)
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to lerp(color, Color.Black, 0.05f), 0.75f to Wave.Background)))
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // top: round white buttons, "Current Track" in the middle
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                GlassCircle(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, "Close") }
+            // top: close, where it's playing from, more
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, "Close", modifier = Modifier.size(30.dp)) }
                 Column(
                     Modifier.weight(1f).clickable { onClose(); nav.openAlbum(song.albumId) },
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("Current Track", style = MaterialTheme.typography.titleSmall)
-                    Text(song.album, style = MaterialTheme.typography.labelSmall, color = Wave.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("PLAYING FROM ALBUM", style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.5.sp), color = Color.White.copy(alpha = 0.75f))
+                    Text(song.album, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                val isLiked = song.id in liked
-                val heartScale by animateFloatAsState(if (isLiked) 1.15f else 1f, spring(dampingRatio = 0.35f), label = "heart")
-                GlassCircle(onClick = { app.history.toggleLike(song.id) }) {
-                    Icon(
-                        if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Like",
-                        tint = if (isLiked) Wave.Heart else Wave.Ink,
-                        modifier = Modifier.size(22.dp).graphicsLayer { scaleX = heartScale; scaleY = heartScale }
-                    )
-                }
+                SongMenuButton(song, tint = Color.White)
             }
 
-            // "01:23 | 03:23"
-            TimeReadout(song, state.isPlaying, state.durationMs.takeIf { it > 0 } ?: song.durationMs)
+            Spacer(Modifier.weight(0.5f))
 
-            Spacer(Modifier.weight(0.4f))
-
-            // flower-shaped cover, turning slowly while playing; swipe to change songs
+            // big square cover; swipe left/right to change songs
             var dragX by remember { mutableFloatStateOf(0f) }
             val animX by animateFloatAsState(dragX, spring(stiffness = 600f), label = "artX")
-            val artScale by animateFloatAsState(if (state.isPlaying) 1f else 0.92f, spring(dampingRatio = 0.6f, stiffness = 300f), label = "artScale")
-            val flower = remember { scallopShape() }
+            val artScale by animateFloatAsState(if (state.isPlaying) 1f else 0.9f, spring(dampingRatio = 0.7f, stiffness = 300f), label = "artScale")
             AnimatedContent(
                 targetState = song,
                 contentKey = { it.id },
-                transitionSpec = { (fadeIn(tween(250)) + scaleIn(initialScale = 0.9f)) togetherWith fadeOut(tween(150)) },
+                transitionSpec = { (fadeIn(tween(250)) + scaleIn(initialScale = 0.94f)) togetherWith fadeOut(tween(150)) },
                 label = "art",
-                modifier = Modifier.fillMaxWidth(0.80f)
+                modifier = Modifier.padding(horizontal = 24.dp).fillMaxWidth()
             ) { s ->
-                Box(
+                Artwork(
+                    s.art,
                     Modifier.fillMaxWidth().aspectRatio(1f)
                         .graphicsLayer { translationX = animX; scaleX = artScale; scaleY = artScale }
+                        .shadow(24.dp, RoundedCornerShape(8.dp))
                         .pointerInput(Unit) {
                             detectHorizontalDragGestures(
                                 onDragEnd = {
@@ -244,35 +244,36 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean =
                                 onDragCancel = { dragX = 0f }
                             ) { change, amount -> change.consume(); dragX += amount }
                         },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Artwork(
-                        s.art,
-                        Modifier.fillMaxSize().graphicsLayer { rotationZ = spin }.shadow(28.dp, flower, ambientColor = Color.Black.copy(alpha = 0.35f), spotColor = Color.Black.copy(alpha = 0.35f)),
-                        flower,
-                        sizeHint = 600.dp
-                    )
-                }
+                    RoundedCornerShape(8.dp),
+                    sizeHint = 600.dp
+                )
             }
 
-            Spacer(Modifier.weight(0.4f))
+            Spacer(Modifier.weight(0.5f))
 
-            // spaced capital title (option 1)
-            Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    song.title.uppercase(),
-                    style = MaterialTheme.typography.headlineSmall.copy(letterSpacing = 4.sp, fontWeight = FontWeight.ExtraBold),
-                    maxLines = 1,
-                    modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000)
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    song.artist,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Wave.TextSecondary,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.clickable { onClose(); nav.openArtist(song.artist) }
-                )
+            // title on the left, add-to-Liked on the right
+            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        song.title, style = MaterialTheme.typography.headlineSmall, maxLines = 1,
+                        modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000)
+                    )
+                    Text(
+                        song.artist, style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.7f),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clickable { onClose(); nav.openArtist(song.artist) }
+                    )
+                }
+                val isLiked = song.id in liked
+                val heartScale by animateFloatAsState(if (isLiked) 1.15f else 1f, spring(dampingRatio = 0.35f), label = "heart")
+                IconButton(onClick = { app.history.toggleLike(song.id) }) {
+                    Icon(
+                        if (isLiked) Icons.Rounded.CheckCircle else Icons.Rounded.AddCircleOutline,
+                        if (isLiked) "Remove from Liked Songs" else "Add to Liked Songs",
+                        tint = Color.White,
+                        modifier = Modifier.size(28.dp).graphicsLayer { scaleX = heartScale; scaleY = heartScale }
+                    )
+                }
             }
 
             Spacer(Modifier.height(14.dp))
@@ -299,7 +300,7 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean =
                     contentAlignment = Alignment.Center
                 ) {
                     AnimatedContent(state.isPlaying, label = "pp", transitionSpec = { scaleIn() togetherWith fadeOut() }) { playing ->
-                        Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play/pause", tint = Color.White, modifier = Modifier.size(36.dp))
+                        Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play/pause", tint = Color.Black, modifier = Modifier.size(36.dp))
                     }
                 }
                 IconButton(onClick = { app.player.next() }, enabled = state.hasNext || state.repeatMode != Player.REPEAT_MODE_OFF, modifier = Modifier.size(52.dp)) {
@@ -311,7 +312,7 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean =
             Spacer(Modifier.weight(0.25f))
 
             // white lyrics card (option 2) with sleep timer and queue
-            LyricsCard(song, state.isPlaying, onOpen = { showLyrics = true }, onQueue = { showQueue = true }, onSleep = { showSleep = true })
+            LyricsCard(song, state.isPlaying, onOpen = { showLyrics = true }, onQueue = { showQueue = true }, onSleep = { showSleep = true }, color = lerp(color, Color.Black, 0.25f))
         }
     }
 
@@ -332,24 +333,57 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean =
             sheetState = sheetState,
             containerColor = Wave.Surface,
         ) {
-            Text("Up next", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            Text("Up next", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            Text("Hold a song to move it · swipe left to remove", style = MaterialTheme.typography.labelSmall, color = Wave.TextSecondary,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp))
             val listState = rememberLazyListState(initialFirstVisibleItemIndex = state.queueIndex.coerceAtLeast(0))
+            // stable keys even when the same song is queued twice
+            val keys = remember(state.queue) {
+                val seen = HashMap<Long, Int>()
+                state.queue.map { id -> val n = seen.getOrDefault(id, 0); seen[id] = n + 1; "q$id-$n" }
+            }
+            val currentKeys by rememberUpdatedState(keys)
+            val reorder = rememberReorderableLazyListState(listState) { from, to ->
+                val f = currentKeys.indexOf(from.key); val t = currentKeys.indexOf(to.key)
+                if (f >= 0 && t >= 0) app.player.moveInQueue(f, t)
+            }
             LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().height(520.dp)) {
-                itemsIndexed(state.queue, key = { i, id -> "$i-$id" }) { i, id ->
+                itemsIndexed(state.queue, key = { i, _ -> keys[i] }) { i, id ->
                     val s = library.songsById[id] ?: app.song(id) ?: return@itemsIndexed
                     val current = i == state.queueIndex
-                    Row(
-                        Modifier.fillMaxWidth().clickable { app.player.skipToQueueIndex(i) }.padding(start = 20.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Artwork(s.art, Modifier.size(44.dp), RoundedCornerShape(6.dp), sizeHint = 44.dp)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(s.title, color = if (current) Wave.Cyan else Wave.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-                            Text(s.artist, style = MaterialTheme.typography.bodySmall, color = Wave.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    ReorderableItem(reorder, key = keys[i]) { dragging ->
+                        val dismiss = rememberSwipeToDismissBoxState(confirmValueChange = { v ->
+                            if (v == SwipeToDismissBoxValue.EndToStart && !current) {
+                                app.player.removeFromQueue(currentKeys.indexOf(keys[i])); true
+                            } else false
+                        })
+                        SwipeToDismissBox(
+                            state = dismiss, enableDismissFromStartToEnd = false, gesturesEnabled = !current,
+                            backgroundContent = {
+                                Box(Modifier.fillMaxSize().background(Wave.Danger).padding(end = 24.dp), contentAlignment = Alignment.CenterEnd) {
+                                    Icon(Icons.Rounded.Delete, "Remove", tint = Color.White)
+                                }
+                            }
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().background(if (dragging) Wave.SurfaceHigh else Wave.Surface)
+                                    .longPressDraggableHandle()
+                                    .clickable { app.player.skipToQueueIndex(i) }
+                                    .padding(start = 20.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Artwork(s.art, Modifier.size(44.dp), RoundedCornerShape(4.dp), sizeHint = 44.dp)
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(s.title, color = Wave.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        fontWeight = if (current) FontWeight.Bold else FontWeight.Medium)
+                                    Text(s.artist, style = MaterialTheme.typography.bodySmall, color = Wave.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                if (current) Icon(Icons.Rounded.GraphicEq, "Playing", tint = Color.White, modifier = Modifier.padding(12.dp))
+                                Icon(Icons.Rounded.DragHandle, "Drag to move", tint = Wave.TextSecondary,
+                                    modifier = Modifier.draggableHandle().padding(12.dp).size(22.dp))
+                            }
                         }
-                        if (current) Icon(Icons.Rounded.GraphicEq, null, tint = Wave.Cyan, modifier = Modifier.padding(12.dp))
-                        else IconButton(onClick = { app.player.removeFromQueue(i) }) { Icon(Icons.Rounded.Close, "Remove", tint = Wave.TextSecondary) }
                     }
                 }
             }
@@ -361,8 +395,8 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean =
 @Composable
 private fun ToggleIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(icon, label, tint = if (on) Color.Black else Color.Black.copy(alpha = 0.45f))
-        Box(Modifier.padding(top = 3.dp).size(4.dp).background(if (on) Color.Black else Color.Transparent, CircleShape))
+        Icon(icon, label, tint = if (on) Color.White else Color.White.copy(alpha = 0.45f))
+        Box(Modifier.padding(top = 3.dp).size(4.dp).background(if (on) Color.White else Color.Transparent, CircleShape))
     }
 }
 
@@ -377,7 +411,7 @@ private fun SeekBar(song: Song, isPlaying: Boolean, durationMs: Long) {
             progress = fraction, playing = isPlaying,
             onSeek = { app.player.seekTo((it * durationMs).toLong()) },
             onDrag = { dragging = it },
-            color = Wave.Ink, track = Color.Black.copy(alpha = 0.12f),
+            color = Color.White, track = Color.White.copy(alpha = 0.25f), wavy = false,
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             val shown = dragging?.let { (it * durationMs).toLong() } ?: position
@@ -399,5 +433,5 @@ private fun TimeReadout(song: Song, isPlaying: Boolean, durationMs: Long) {
 
 @Composable
 fun GlassCircle(onClick: () -> Unit, size: androidx.compose.ui.unit.Dp = 44.dp, content: @Composable () -> Unit) {
-    Box(Modifier.size(size).shadow(6.dp, CircleShape).background(Color.White, CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) { content() }
+    Box(Modifier.size(size).shadow(6.dp, CircleShape).background(Color.Black, CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) { content() }
 }

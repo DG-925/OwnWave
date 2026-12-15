@@ -81,6 +81,9 @@ interface Navigator {
 
 val LocalNavigator = staticCompositionLocalOf<Navigator> { error("No navigator") }
 
+/** App-wide snackbar (e.g. "Removed · Undo"). */
+val LocalSnackbar = staticCompositionLocalOf { androidx.compose.material3.SnackbarHostState() }
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SongRow(
@@ -91,25 +94,28 @@ fun SongRow(
     showArt: Boolean = true,
     index: Int? = null,
     playlistId: Long? = null,
+    selectable: Boolean = true,
 ) {
     val selection = LocalSelection.current
     val selected = song.id in selection
     Row(
         modifier
             .fillMaxWidth()
-            .background(if (selected) Color.Black.copy(alpha = 0.10f) else Color.Transparent)
-            .combinedClickable(
-                onClick = { if (selection.active) selection.toggle(song.id) else onClick() },
-                onLongClick = { selection.toggle(song.id) },
+            .background(if (selected) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+            .then(
+                if (selectable) Modifier.combinedClickable(
+                    onClick = { if (selection.active) selection.toggle(song.id) else onClick() },
+                    onLongClick = { selection.toggle(song.id) },
+                ) else Modifier.clickable(onClick = onClick)
             )
             .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (showArt) {
             Box {
-                Artwork(song.art, Modifier.size(52.dp), RoundedCornerShape(16.dp), sizeHint = 52.dp)
+                Artwork(song.art, Modifier.size(50.dp), RoundedCornerShape(4.dp), sizeHint = 50.dp)
                 if (selected) Box(
-                    Modifier.size(52.dp).background(Color.White.copy(alpha = 0.5f), RoundedCornerShape(16.dp)),
+                    Modifier.size(50.dp).background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(4.dp)),
                     contentAlignment = Alignment.Center
                 ) { Icon(Icons.Rounded.CheckCircle, null, tint = Wave.Cyan) }
             }
@@ -124,14 +130,14 @@ fun SongRow(
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isCurrent && showArt) {
-                    Icon(Icons.Rounded.GraphicEq, null, tint = Color.Black, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.GraphicEq, null, tint = Color.White, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(
                     song.title,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
-                    color = if (isCurrent) Color.Black else Color(0xFF2B2B2B),
+                    color = if (isCurrent) Color.White else Color.White,
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
@@ -213,11 +219,11 @@ fun GradientPlayButton(onClick: () -> Unit, size: Dp = 56.dp, icon: ImageVector)
     Box(
         Modifier
             .size(size)
-            .background(Color.Black, CircleShape)
+            .background(Color.White, CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.size(size * 0.5f))
+        Icon(icon, null, tint = Color.Black, modifier = Modifier.size(size * 0.5f))
     }
 }
 

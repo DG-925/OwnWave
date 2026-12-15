@@ -39,6 +39,22 @@ class PlaybackHistory(context: Context) {
         prefs.edit().putString("liked", list.joinToString(",")).apply()
     }
 
+    /** Reorders Liked Songs (newest first by default). */
+    fun moveLiked(from: Int, to: Int) {
+        val list = _liked.value.toMutableList()
+        if (from !in list.indices || to !in list.indices) return
+        list.add(to, list.removeAt(from))
+        _liked.value = list
+        prefs.edit().putString("liked", list.joinToString(",")).apply()
+    }
+
+    fun insertLiked(index: Int, id: Long) {
+        if (id in _liked.value) return
+        val list = _liked.value.toMutableList().apply { add(index.coerceIn(0, size), id) }
+        _liked.value = list
+        prefs.edit().putString("liked", list.joinToString(",")).apply()
+    }
+
     fun saveQueue(ids: List<Long>, index: Int, positionMs: Long) {
         prefs.edit()
             .putString("queue", ids.joinToString(","))

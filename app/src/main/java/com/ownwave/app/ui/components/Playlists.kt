@@ -112,7 +112,7 @@ fun AddToPlaylistSheet(songIds: List<Long>, onDismiss: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)).background(Wave.brush), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Add, null, tint = Color.White)
+                        Icon(Icons.Rounded.Add, null, tint = Color.Black)
                     }
                     Spacer(Modifier.width(14.dp))
                     Text("New playlist", style = MaterialTheme.typography.titleMedium)
@@ -161,14 +161,14 @@ fun NameDialog(title: String, initial: String, confirm: String, onDismiss: () ->
         text = {
             OutlinedTextField(
                 value = value, onValueChange = { value = it }, singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color.Black, cursorColor = Color.Black),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color.White, cursorColor = Color.White),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus)
             )
         },
         confirmButton = {
             Button(
                 onClick = { onConfirm(value.text) }, enabled = value.text.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.Black, contentColor = Color.White)
+                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
             ) { Text(confirm) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }

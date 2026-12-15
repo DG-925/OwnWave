@@ -41,10 +41,10 @@ import com.ownwave.app.data.ArtKey
 import kotlin.math.absoluteValue
 
 private val placeholderPalettes = listOf(
-    listOf(Color(0xFFE4E1DC), Color(0xFFCAC6BF)),
-    listOf(Color(0xFFDCDAD6), Color(0xFFBFBBB4)),
-    listOf(Color(0xFFE9E6E1), Color(0xFFD0CCC5)),
-    listOf(Color(0xFFD9D6D1), Color(0xFFB8B4AD)),
+    listOf(Color(0xFF3A3A3A), Color(0xFF202020)),
+    listOf(Color(0xFF333333), Color(0xFF1A1A1A)),
+    listOf(Color(0xFF404040), Color(0xFF242424)),
+    listOf(Color(0xFF363636), Color(0xFF1C1C1C)),
 )
 
 /**
@@ -76,7 +76,7 @@ fun Artwork(
         if (showIcon && !loaded && LocalArtPreview.current == null) {
             Icon(
                 icon, null,
-                tint = Color.Black.copy(alpha = 0.55f),
+                tint = Color.White.copy(alpha = 0.55f),
                 modifier = Modifier.size(sizeHint * 0.36f)
             )
         }
@@ -115,8 +115,8 @@ fun ArtBackdrop(art: ArtKey?, modifier: Modifier = Modifier, dim: Float = 0.45f)
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    0f to Color.White.copy(alpha = if (canBlur) 0.55f + dim * 0.2f else 0.9f),
-                    0.65f to Color.White.copy(alpha = if (canBlur) 0.8f else 0.95f),
+                    0f to Color.Black.copy(alpha = if (canBlur) 0.55f + dim * 0.2f else 0.9f),
+                    0.65f to Color.Black.copy(alpha = if (canBlur) 0.8f else 0.95f),
                     1f to Wave.Background,
                 )
             )

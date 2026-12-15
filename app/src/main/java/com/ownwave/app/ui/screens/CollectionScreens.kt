@@ -1,6 +1,22 @@
 package com.ownwave.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.shadow
+import com.ownwave.app.ui.components.LocalSnackbar
+import kotlinx.coroutines.launch
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -133,14 +149,22 @@ fun LikedScreen(contentPadding: PaddingValues) {
     val songs = remember(library, liked) { liked.mapNotNull { library.songsById[it] ?: app.song(it) } }
     CollectionScreen(
         title = "Liked Songs", subtitle = plural(songs.size, "song"), songs = songs, numbered = false,
-        contentPadding = contentPadding, color = Color(0xFFE4E1DC),
+        contentPadding = contentPadding, color = Color(0xFF3B3B3B),
         headerArt = { m ->
             Box(m.background(Wave.silverGradient, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Favorite, null, tint = Color.White, modifier = Modifier.size(84.dp))
             }
         },
         artShape = RoundedCornerShape(12.dp),
-        empty = { EmptyState("Songs you like will appear here", "Tap the heart on any song to save it.") }
+        empty = { EmptyState("Songs you like will appear here", "Tap the heart on any song to save it.") },
+        edit = remember {
+            EditOps(
+                onMove = { f, t -> app.history.moveLiked(f, t) },
+                onRemove = { _, song -> if (app.history.isLiked(song.id)) app.history.toggleLike(song.id) },
+                onUndo = { i, song -> app.history.insertLiked(i, song.id) },
+                removedText = "Removed from Liked Songs",
+            )
+        }
     )
 }
 
@@ -150,10 +174,10 @@ fun AllSongsScreen(contentPadding: PaddingValues) {
     CollectionScreen(
         title = "All Songs",
         subtitle = "${plural(library.songs.size, "song")}, ${formatDuration(library.songs.sumOf { it.durationMs })}",
-        songs = library.songs, numbered = false, contentPadding = contentPadding, color = Color(0xFFE4E1DC),
+        songs = library.songs, numbered = false, contentPadding = contentPadding, color = Color(0xFF3B3B3B),
         headerArt = { m ->
             Box(m.background(Wave.greyGradient, RoundedCornerShape(12.dp)).glass(RoundedCornerShape(12.dp), 0.02f), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.LibraryMusic, null, tint = Color.Black, modifier = Modifier.size(84.dp))
+                Icon(Icons.Rounded.LibraryMusic, null, tint = Color.White, modifier = Modifier.size(84.dp))
             }
         },
         artShape = RoundedCornerShape(12.dp),
@@ -185,10 +209,10 @@ fun FolderScreen(path: String, contentPadding: PaddingValues) {
     CollectionScreen(
         title = path.substringAfterLast('/'),
         subtitle = "$path • ${plural(songs.size, "song")}",
-        songs = songs, numbered = false, contentPadding = contentPadding, color = Color(0xFFE4E1DC),
+        songs = songs, numbered = false, contentPadding = contentPadding, color = Color(0xFF3B3B3B),
         headerArt = { m ->
             Box(m.background(Wave.greyGradient, RoundedCornerShape(12.dp)).glass(RoundedCornerShape(12.dp), 0.02f), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Folder, null, tint = Color.Black, modifier = Modifier.size(84.dp))
+                Icon(Icons.Rounded.Folder, null, tint = Color.White, modifier = Modifier.size(84.dp))
             }
         },
         artShape = RoundedCornerShape(12.dp),
@@ -218,7 +242,15 @@ fun PlaylistScreen(id: Long, contentPadding: PaddingValues) {
             MenuAction("Rename", Icons.Rounded.Edit) { renaming = true },
             MenuAction("Delete playlist", Icons.Rounded.Delete) { deleting = true },
         ),
-        empty = { EmptyState("This playlist is empty", "Use ⋮ → Add to playlist on any song.") }
+        empty = { EmptyState("This playlist is empty", "Use ⋮ → Add to playlist on any song.") },
+        edit = remember(playlist.id) {
+            EditOps(
+                onMove = { f, t -> app.playlists.move(playlist.id, f, t) },
+                onRemove = { _, song -> app.playlists.remove(playlist.id, song.id) },
+                onUndo = { i, song -> app.playlists.insert(playlist.id, i, song.id) },
+                removedText = "Removed from ${playlist.name}",
+            )
+        }
     )
 
     if (renaming) NameDialog("Rename playlist", playlist.name, "Save", { renaming = false }) {
@@ -255,6 +287,15 @@ private fun BackButton(modifier: Modifier = Modifier) {
     }
 }
 
+/** Lets a list be rearranged (hold and drag) and trimmed (swipe left, with Undo). */
+class EditOps(
+    val onMove: (from: Int, to: Int) -> Unit,
+    val onRemove: (index: Int, song: Song) -> Unit,
+    val onUndo: (index: Int, song: Song) -> Unit,
+    val removedText: String,
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CollectionScreen(
     title: String,
@@ -270,78 +311,137 @@ private fun CollectionScreen(
     actions: List<MenuAction> = emptyList(),
     footer: (@Composable () -> Unit)? = null,
     empty: (@Composable () -> Unit)? = null,
+    edit: EditOps? = null,
 ) {
     val app = OwnWaveApp.instance
     val state by app.player.state.collectAsState()
-    val artColor = rememberArtColor(colorArt)
+    val artColor = rememberArtColor(colorArt, Color(0xFF535353))
     val bg = color ?: artColor
     val listState = rememberLazyListState()
-    // Shrink + fade the art as it scrolls away, for a smooth parallax header.
+    val scope = rememberCoroutineScope()
+    val snackbar = LocalSnackbar.current
     val headerProgress by remember {
         derivedStateOf {
             if (listState.firstVisibleItemIndex > 0) 1f
-            else (listState.firstVisibleItemScrollOffset / 700f).coerceIn(0f, 1f)
+            else (listState.firstVisibleItemScrollOffset / 600f).coerceIn(0f, 1f)
         }
     }
     val playingThis = state.isPlaying && songs.any { it.id == state.currentId }
     val selection = LocalSelection.current
     SideEffect { selection.visible = songs }
+    val currentSongs by rememberUpdatedState(songs)
+    val reorder = rememberReorderableLazyListState(listState) { from, to ->
+        val f = currentSongs.indexOfFirst { "s${it.id}" == from.key }
+        val t = currentSongs.indexOfFirst { "s${it.id}" == to.key }
+        if (f >= 0 && t >= 0) edit?.onMove(f, t)
+    }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = contentPadding) {
             item(key = "header") {
-                Box {
-                if (colorArt != null) com.ownwave.app.ui.components.ArtBackdrop(colorArt, Modifier.matchParentSize(), dim = 0.4f)
-                else Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(bg, Wave.Background))))
                 Column(
                     Modifier.fillMaxWidth()
+                        .background(Brush.verticalGradient(0f to lerp(bg, Color.Black, 0.1f), 1f to Wave.Background))
                         .statusBarsPadding()
-                        .padding(top = 48.dp, bottom = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .padding(top = 52.dp)
                 ) {
-                    headerArt(
-                        Modifier.size(230.dp).graphicsLayer {
-                            val s = 1f - headerProgress * 0.25f
-                            scaleX = s; scaleY = s; alpha = 1f - headerProgress
-                        }.shadow(20.dp, artShape)
-                    )
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        headerArt(
+                            Modifier.size(236.dp).graphicsLayer {
+                                val sc = 1f - headerProgress * 0.2f
+                                scaleX = sc; scaleY = sc; alpha = 1f - headerProgress
+                            }.shadow(24.dp, artShape)
+                        )
+                    }
                     Spacer(Modifier.height(20.dp))
                     Text(
-                        title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp)
+                        title, style = MaterialTheme.typography.headlineMedium,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 18.dp)
                     )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        subtitle, style = MaterialTheme.typography.bodyMedium, color = Wave.TextSecondary,
-                        textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp)
-                    )
-                    if (songs.isNotEmpty()) {
-                        Spacer(Modifier.height(16.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Wave.TextSecondary, modifier = Modifier.padding(horizontal = 18.dp))
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 6.dp, end = 18.dp, top = 6.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (actions.isNotEmpty()) ActionsMenu(actions, Icons.Rounded.MoreVert)
+                        Spacer(Modifier.weight(1f))
+                        if (songs.isNotEmpty()) {
                             IconButton(onClick = { app.player.play(songs, shuffle = true) }, modifier = Modifier.size(48.dp)) {
-                                Icon(Icons.Rounded.Shuffle, "Shuffle", modifier = Modifier.size(28.dp))
+                                Icon(Icons.Rounded.Shuffle, "Shuffle", modifier = Modifier.size(26.dp))
                             }
+                            Spacer(Modifier.width(6.dp))
                             GradientPlayButton(
                                 onClick = { if (playingThis) app.player.togglePlay() else app.player.play(songs) },
                                 icon = if (playingThis) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                size = 60.dp
+                                size = 56.dp
                             )
-                            Spacer(Modifier.size(48.dp))
                         }
                     }
-                }
+                    if (edit != null && songs.size > 1) {
+                        Text(
+                            "Hold a song to move it · swipe left to remove",
+                            style = MaterialTheme.typography.labelSmall, color = Wave.TextSecondary,
+                            modifier = Modifier.padding(start = 18.dp, bottom = 4.dp)
+                        )
+                    }
                 }
             }
             if (songs.isEmpty()) {
                 item { empty?.invoke() }
             }
-            itemsIndexed(songs, key = { _, s -> s.id }) { i, s ->
-                SongRow(
-                    s, isCurrent = s.id == state.currentId,
-                    onClick = { app.player.play(songs, i) },
-                    showArt = !numbered, index = if (numbered) i + 1 else null,
-                    playlistId = playlistId,
-                )
+            itemsIndexed(songs, key = { _, s -> "s${s.id}" }) { i, s ->
+                if (edit == null) {
+                    SongRow(
+                        s, isCurrent = s.id == state.currentId,
+                        onClick = { app.player.play(songs, i) },
+                        showArt = !numbered, index = if (numbered) i + 1 else null,
+                        playlistId = playlistId,
+                    )
+                } else {
+                    ReorderableItem(reorder, key = "s${s.id}") { dragging ->
+                        val elevation by androidx.compose.animation.core.animateDpAsState(if (dragging) 10.dp else 0.dp, label = "lift")
+                        val dismiss = rememberSwipeToDismissBoxState(confirmValueChange = { v ->
+                            if (v == SwipeToDismissBoxValue.EndToStart) {
+                                val idx = currentSongs.indexOfFirst { it.id == s.id }
+                                edit.onRemove(idx, s)
+                                scope.launch {
+                                    val r = snackbar.showSnackbar(edit.removedText, actionLabel = "Undo", duration = SnackbarDuration.Short)
+                                    if (r == SnackbarResult.ActionPerformed) edit.onUndo(idx, s)
+                                }
+                                true
+                            } else false
+                        })
+                        SwipeToDismissBox(
+                            state = dismiss,
+                            enableDismissFromStartToEnd = false,
+                            backgroundContent = {
+                                Box(
+                                    Modifier.fillMaxSize().background(Wave.Danger).padding(end = 24.dp),
+                                    contentAlignment = Alignment.CenterEnd
+                                ) { Icon(Icons.Rounded.Delete, "Remove", tint = Color.White) }
+                            }
+                        ) {
+                            Row(
+                                Modifier.shadow(elevation).background(if (dragging) Wave.SurfaceHigh else Wave.Background)
+                                    .longPressDraggableHandle(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                SongRow(
+                                    s, isCurrent = s.id == state.currentId,
+                                    onClick = { app.player.play(songs, i) },
+                                    modifier = Modifier.weight(1f),
+                                    playlistId = playlistId,
+                                    selectable = false,
+                                )
+                                Icon(
+                                    Icons.Rounded.DragHandle, "Drag to move", tint = Wave.TextSecondary,
+                                    modifier = Modifier.draggableHandle().padding(start = 4.dp, end = 14.dp).size(24.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
             footer?.let { f -> item(key = "footer") { f() } }
             item { Spacer(Modifier.height(16.dp)) }
@@ -350,7 +450,7 @@ private fun CollectionScreen(
         // Toolbar that fades in as the header scrolls away.
         Box(
             Modifier.fillMaxWidth()
-                .background(bg.copy(alpha = headerProgress).compositeOverBackground())
+                .background(lerp(bg, Color.Black, 0.45f).copy(alpha = headerProgress))
                 .statusBarsPadding()
         ) {
             BackButton(Modifier.align(Alignment.CenterStart))
@@ -358,19 +458,18 @@ private fun CollectionScreen(
                 title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.align(Alignment.Center).padding(horizontal = 64.dp).graphicsLayer { alpha = headerProgress }
             )
-            if (actions.isNotEmpty()) {
-                var open by remember { mutableStateOf(false) }
-                Box(Modifier.align(Alignment.CenterEnd).padding(4.dp)) {
-                    IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, "More") }
-                    DropdownMenu(open, { open = false }, containerColor = Wave.SurfaceHigh, shape = RoundedCornerShape(14.dp)) {
-                        actions.forEach { a ->
-                            DropdownMenuItem(
-                                text = { Text(a.label) }, leadingIcon = { Icon(a.icon, null) },
-                                onClick = { open = false; a.onClick() }
-                            )
-                        }
-                    }
-                }
+        }
+    }
+}
+
+@Composable
+private fun ActionsMenu(actions: List<MenuAction>, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(icon, "More", tint = Wave.TextSecondary) }
+        DropdownMenu(open, { open = false }, containerColor = Wave.SurfaceHigh, shape = RoundedCornerShape(14.dp)) {
+            actions.forEach { a ->
+                DropdownMenuItem(text = { Text(a.label) }, leadingIcon = { Icon(a.icon, null) }, onClick = { open = false; a.onClick() })
             }
         }
     }

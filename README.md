@@ -14,8 +14,10 @@ A fast, good-looking offline music player for Android, built with Kotlin, Jetpac
 - Home with quick picks, *On repeat*, *Recently added* and *Your artists*; Search; Library (songs, albums, artists);
   album and artist pages; **Liked Songs**.
 - **Daily mixes** ("Made for you") built from what you play most, plus a "Rediscover" row.
-- **Light monochrome design**: off-white and white with bold black type (Plus Jakarta Sans), flower-shaped covers,
-  a black floating mini player, a wavy progress line and a white lyrics card in the player.
+- **Dark design in the style of big streaming apps**: #121212 background with cover-art colours, a full-width bottom
+  bar, a cover-tinted mini player and gradient album/playlist headers (Plus Jakarta Sans).
+- **Rearrange and remove songs**: hold a song in a playlist, Liked Songs or the queue to drag it; swipe left to remove
+  it, with Undo.
 - **Import from Spotify**: paste a public playlist/album link (or a plain "Artist - Title" list) and Own Wave builds
   the playlist from songs already on your phone, listing the ones you're missing. It doesn't download music from
   Spotify: that music is copy-protected.
