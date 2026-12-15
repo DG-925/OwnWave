@@ -28,6 +28,11 @@ import com.ownwave.app.data.Library
 import com.ownwave.app.data.Song
 import com.ownwave.app.playback.PlaybackState
 import com.ownwave.app.ui.components.LocalArtPreview
+import com.ownwave.app.ui.screens.ImportUi
+import com.ownwave.app.playback.EqState
+import com.ownwave.app.data.RemotePlaylist
+import com.ownwave.app.data.RemoteTrack
+import androidx.compose.ui.test.performScrollTo
 import com.ownwave.app.ui.screens.LocalLyricsPreview
 import com.ownwave.app.data.LyricLine
 import com.ownwave.app.data.Lyrics
@@ -130,6 +135,39 @@ class ScreenshotTest {
         show { OwnWaveRoot("playlist/$id") }; shot("14_playlist")
     }
     @Test fun o_lyrics() { show { OwnWaveRoot(startNowPlaying = true, startLyrics = true) }; shot("15_lyrics") }
+    @Test fun p_allSongs() { show { OwnWaveRoot(Routes.ALL) }; shot("16_all_songs") }
+    @Test fun q_folders() {
+        show { OwnWaveRoot(Routes.LIBRARY) }
+        compose.onNodeWithText("Folders").performScrollTo().performClick()
+        compose.mainClock.advanceTimeBy(800)
+        shot("17_library_folders")
+    }
+    @Test fun r_select() {
+        val ids = sampleLibrary.songs.let { listOf(it[1].id, it[2].id, it[4].id) }
+        show { OwnWaveRoot(Routes.ALL, initialSelection = ids) }
+        shot("18_multi_select")
+    }
+    @Test fun s_import() {
+        val lib = sampleLibrary
+        val remote = RemotePlaylist("Late Night Vibes", lib.songs.take(9).map { RemoteTrack(it.title, it.artist, it.durationMs) } + listOf(
+            RemoteTrack("Moonlight Avenue", "Harbor Kids", 0), RemoteTrack("Paper Planes Tonight", "Vela", 0),
+            RemoteTrack("Glow", "Arlo North", 0),
+        ))
+        val result = OwnWaveApp.instance.importer.match(remote, lib)
+        show { OwnWaveRoot(Routes.IMPORT, initialImport = ImportUi.Done(result, remote.tracks.size)) }
+        shot("19_import_spotify")
+    }
+    @Test fun t_equalizer() {
+        OwnWaveApp.instance.effects.setPreview(
+            EqState(
+                available = true, enabled = true, bandHz = listOf(60, 230, 910, 3600, 14000),
+                levels = listOf(600, 300, -200, 200, 500),
+                presets = listOf("Normal", "Classical", "Dance", "Flat", "Folk", "Heavy Metal", "Hip Hop", "Jazz", "Pop", "Rock"),
+                preset = -1, bassSupported = true, bass = 450,
+            )
+        )
+        show { OwnWaveRoot(Routes.EQUALIZER) }; shot("20_equalizer")
+    }
     @Test fun l_settings() { show { OwnWaveRoot(Routes.SETTINGS) }; shot("12_settings") }
 
     // ---------------- sample data ----------------
@@ -166,6 +204,7 @@ class ScreenshotTest {
                         id = id, title = titles[(id.toInt() * 7) % titles.size], artist = artist, album = album,
                         albumId = albumId, durationMs = 150_000L + (id * 37_123L) % 120_000L, track = t + 1,
                         year = 2019 + ai % 6, dateAdded = 1_700_000_000L + id * 1000,
+                        folder = if (ai % 3 == 0) "Download" else "Music/$artist",
                     )
                     id++
                 }

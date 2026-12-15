@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
@@ -126,11 +128,11 @@ fun HomeScreen(contentPadding: PaddingValues) {
         }
 
         item {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionPill("Shuffle all", Icons.Rounded.Shuffle, Modifier.weight(1f)) {
-                    app.player.play(library.songs, shuffle = true)
-                }
-                ActionPill("Liked Songs", Icons.Rounded.Favorite, Modifier.weight(1f)) { nav.openLiked() }
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                item { ActionPill("Shuffle all", Icons.Rounded.Shuffle, Modifier) { app.player.play(library.songs, shuffle = true) } }
+                item { ActionPill("All songs", Icons.Rounded.LibraryMusic, Modifier) { nav.openAllSongs() } }
+                item { ActionPill("Liked", Icons.Rounded.Favorite, Modifier) { nav.openLiked() } }
+                item { ActionPill("Import playlist", Icons.Rounded.Link, Modifier) { nav.openImport() } }
             }
         }
 

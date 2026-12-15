@@ -2,6 +2,7 @@ package com.ownwave.app.data
 
 import android.content.Context
 import android.database.ContentObserver
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
@@ -75,6 +76,7 @@ class MusicRepository(private val context: Context, private val scope: Coroutine
             MediaStore.Audio.Media.YEAR,
             MediaStore.Audio.Media.DATE_ADDED,
             MediaStore.Audio.Media.DISPLAY_NAME,
+            if (Build.VERSION.SDK_INT >= 29) MediaStore.Audio.Media.RELATIVE_PATH else MediaStore.Audio.Media.DATA,
         )
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} >= 15000"
         val songs = ArrayList<Song>(512)
@@ -93,6 +95,7 @@ class MusicRepository(private val context: Context, private val scope: Coroutine
                 val iYear = c.getColumnIndexOrThrow(MediaStore.Audio.Media.YEAR)
                 val iAdded = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
                 val iName = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
+                val iPath = c.getColumnIndexOrThrow(projection.last())
                 while (c.moveToNext()) {
                     val rawTitle = c.getString(iTitle)
                     val title = if (isUnknown(rawTitle)) c.getString(iName)?.substringBeforeLast('.') ?: "Unknown" else rawTitle
@@ -108,6 +111,7 @@ class MusicRepository(private val context: Context, private val scope: Coroutine
                         track = c.getInt(iTrack) % 1000,
                         year = c.getInt(iYear),
                         dateAdded = c.getLong(iAdded),
+                        folder = folderOf(c.getString(iPath)),
                     )
                 }
             }
@@ -128,5 +132,13 @@ class MusicRepository(private val context: Context, private val scope: Coroutine
         }.sortedBy { it.name.lowercase() }
 
         return Library(songs, albums, artists, loaded = true)
+    }
+
+    /** "Music/Rock/" (Android 10+) or "/storage/emulated/0/Music/Rock/song.mp3" -> "Music/Rock" */
+    private fun folderOf(path: String?): String {
+        if (path.isNullOrBlank()) return "Unknown folder"
+        val p = if (Build.VERSION.SDK_INT >= 29) path else path.substringBeforeLast('/')
+            .replace(Regex("^/storage/emulated/\\d+/"), "").replace(Regex("^/storage/[^/]+/"), "")
+        return p.trim('/').ifEmpty { "Internal storage" }
     }
 }

@@ -16,6 +16,7 @@ data class Song(
     val track: Int,
     val year: Int,
     val dateAdded: Long,
+    val folder: String = "",
 ) {
     val uri: Uri get() = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
     val art: ArtKey get() = ArtKey(albumId, artist, album, title)
@@ -60,6 +61,7 @@ data class Library(
 ) {
     val songsById: Map<Long, Song> by lazy { songs.associateBy { it.id } }
     val albumsById: Map<Long, Album> by lazy { albums.associateBy { it.id } }
+    val folders: Map<String, List<Song>> by lazy { songs.groupBy { it.folder }.toSortedMap(String.CASE_INSENSITIVE_ORDER) }
 }
 
 fun isUnknown(s: String?): Boolean =

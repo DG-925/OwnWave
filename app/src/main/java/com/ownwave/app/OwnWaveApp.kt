@@ -9,6 +9,8 @@ import com.ownwave.app.data.ArtworkFetcher
 import com.ownwave.app.data.LyricsRepository
 import com.ownwave.app.data.MusicRepository
 import com.ownwave.app.data.PlaylistStore
+import com.ownwave.app.data.PlaylistImporter
+import com.ownwave.app.playback.AudioEffects
 import com.ownwave.app.data.OnlineArtwork
 import com.ownwave.app.playback.PlaybackHistory
 import com.ownwave.app.playback.PlayerConnection
@@ -43,6 +45,8 @@ class OwnWaveApp : Application(), ImageLoaderFactory {
     val updates by lazy { UpdateManager(this, http) }
     val playlists by lazy { PlaylistStore(this, appScope) }
     val lyrics by lazy { LyricsRepository(this, http) }
+    val importer by lazy { PlaylistImporter(http) }
+    val effects by lazy { AudioEffects(this) }
 
     override fun onCreate() {
         super.onCreate()

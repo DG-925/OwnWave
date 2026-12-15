@@ -16,6 +16,8 @@ import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.ownwave.app.MainActivity
+import com.ownwave.app.OwnWaveApp
+import android.media.AudioManager
 
 class PlaybackService : MediaSessionService() {
 
@@ -36,6 +38,11 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .setSkipSilenceEnabled(false)
             .build()
+
+        // Own audio session so the equalizer can attach before anything plays.
+        val sessionId = (getSystemService(AUDIO_SERVICE) as AudioManager).generateAudioSessionId()
+        player.setAudioSessionId(sessionId)
+        OwnWaveApp.instance.effects.attach(sessionId)
 
         val openApp = PendingIntent.getActivity(
             this, 0,
@@ -74,6 +81,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        OwnWaveApp.instance.effects.release()
         session?.run {
             player.release()
             release()

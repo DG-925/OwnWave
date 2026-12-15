@@ -13,6 +13,10 @@ A fast, good-looking offline music player for Android, built with Kotlin, Jetpac
   iTunes Search API (and Deezer as a fallback). Lookups are cached, and can be turned off in Settings.
 - Home with quick picks, *On repeat*, *Recently added* and *Your artists*; Search; Library (songs, albums, artists);
   album and artist pages; **Liked Songs**.
+- **Import from Spotify**: paste a public playlist/album link (or a plain "Artist - Title" list) and Own Wave builds
+  the playlist from songs already on your phone, listing the ones you're missing. It doesn't download music from
+  Spotify: that music is copy-protected.
+- **All Songs** view, **multi-select** (long-press songs), **Folders** tab, and an **equalizer** with bass boost.
 - **Playlists**: create, rename, delete; add single songs or whole albums/artists; cover mosaics.
 - **Synced lyrics** from the free [LRCLIB](https://lrclib.net) API: live line under the controls and a
   full-screen view that follows the song (tap a line to jump there). Cached for offline use.

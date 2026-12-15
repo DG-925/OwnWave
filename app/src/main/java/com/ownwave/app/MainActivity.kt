@@ -83,6 +83,15 @@ import com.ownwave.app.ui.screens.LibraryScreen
 import com.ownwave.app.ui.screens.LikedScreen
 import com.ownwave.app.ui.screens.NowPlayingScreen
 import com.ownwave.app.ui.screens.PlaylistScreen
+import com.ownwave.app.ui.screens.AllSongsScreen
+import com.ownwave.app.ui.screens.FolderScreen
+import com.ownwave.app.ui.screens.ImportScreen
+import com.ownwave.app.ui.screens.ImportUi
+import com.ownwave.app.ui.screens.EqualizerScreen
+import com.ownwave.app.ui.components.LocalSelection
+import com.ownwave.app.ui.components.SelectionBar
+import com.ownwave.app.ui.components.SongSelection
+import androidx.activity.compose.BackHandler
 import com.ownwave.app.ui.components.AddToPlaylistSheet
 import com.ownwave.app.ui.screens.SearchScreen
 import com.ownwave.app.ui.screens.SettingsScreen
@@ -145,10 +154,20 @@ internal object Routes {
     const val ALBUM = "album/{id}"
     const val ARTIST = "artist/{name}"
     const val PLAYLIST = "playlist/{id}"
+    const val ALL = "all"
+    const val FOLDER = "folder/{path}"
+    const val IMPORT = "import"
+    const val EQUALIZER = "equalizer"
 }
 
 @Composable
-internal fun OwnWaveRoot(startRoute: String = Routes.HOME, startNowPlaying: Boolean = false, startLyrics: Boolean = false) {
+internal fun OwnWaveRoot(
+    startRoute: String = Routes.HOME,
+    startNowPlaying: Boolean = false,
+    startLyrics: Boolean = false,
+    initialImport: ImportUi = ImportUi.Idle,
+    initialSelection: List<Long> = emptyList(),
+) {
     val app = OwnWaveApp.instance
     val nav = rememberNavController()
     var nowPlayingOpen by rememberSaveable { mutableStateOf(startNowPlaying) }
@@ -156,6 +175,16 @@ internal fun OwnWaveRoot(startRoute: String = Routes.HOME, startNowPlaying: Bool
     val library by app.music.library.collectAsState()
     val current = state.currentId?.let { library.songsById[it] }
     var addToPlaylist by remember { mutableStateOf<List<Long>?>(null) }
+    val selection = remember { SongSelection().apply { ids.addAll(initialSelection) } }
+    // Leaving a screen ends multi-select.
+    val backStack by nav.currentBackStackEntryAsState()
+    val lastScreen = remember { arrayOfNulls<String>(1) }
+    LaunchedEffect(backStack?.id) {
+        val id = backStack?.id ?: return@LaunchedEffect
+        if (lastScreen[0] != null && lastScreen[0] != id) selection.clear()
+        lastScreen[0] = id
+    }
+    BackHandler(enabled = selection.active && !nowPlayingOpen) { selection.clear() }
 
     // Restore last session's queue once the library is ready.
     LaunchedEffect(library.loaded) {
@@ -170,12 +199,16 @@ internal fun OwnWaveRoot(startRoute: String = Routes.HOME, startNowPlaying: Bool
             override fun openSettings() { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } }
             override fun openLiked() { nowPlayingOpen = false; nav.navigate(Routes.LIKED) { launchSingleTop = true } }
             override fun openPlaylist(id: Long) { nowPlayingOpen = false; nav.navigate("playlist/$id") { launchSingleTop = true } }
+            override fun openAllSongs() { nowPlayingOpen = false; nav.navigate(Routes.ALL) { launchSingleTop = true } }
+            override fun openFolder(path: String) { nav.navigate("folder/${android.net.Uri.encode(path)}") { launchSingleTop = true } }
+            override fun openImport() { nowPlayingOpen = false; nav.navigate(Routes.IMPORT) { launchSingleTop = true } }
+            override fun openEqualizer() { nowPlayingOpen = false; nav.navigate(Routes.EQUALIZER) { launchSingleTop = true } }
             override fun addToPlaylist(songIds: List<Long>) { if (songIds.isNotEmpty()) addToPlaylist = songIds }
             override fun back() { nav.popBackStack() }
         }
     }
 
-    CompositionLocalProvider(LocalNavigator provides navigator) {
+    CompositionLocalProvider(LocalNavigator provides navigator, LocalSelection provides selection) {
         Box(Modifier.fillMaxSize()) {
             // Space for the mini player + nav bar so lists can scroll under them.
             val bottomSpace = if (current != null) 150.dp else 86.dp
@@ -196,6 +229,12 @@ internal fun OwnWaveRoot(startRoute: String = Routes.HOME, startNowPlaying: Bool
                 composable(Routes.ALBUM, listOf(navArgument("id") { type = NavType.LongType })) {
                     AlbumScreen(it.arguments?.getLong("id") ?: -1, padding)
                 }
+                composable(Routes.ALL) { AllSongsScreen(padding) }
+                composable(Routes.IMPORT) { ImportScreen(padding, initialImport) }
+                composable(Routes.EQUALIZER) { EqualizerScreen(padding) }
+                composable(Routes.FOLDER, listOf(navArgument("path") { type = NavType.StringType })) {
+                    FolderScreen(it.arguments?.getString("path").orEmpty(), padding)
+                }
                 composable(Routes.PLAYLIST, listOf(navArgument("id") { type = NavType.LongType })) {
                     PlaylistScreen(it.arguments?.getLong("id") ?: -1, padding)
                 }
@@ -209,7 +248,10 @@ internal fun OwnWaveRoot(startRoute: String = Routes.HOME, startNowPlaying: Bool
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Wave.Background.copy(alpha = 0.92f), Wave.Background), startY = 0f, endY = 120f))
             ) {
-                if (current != null) {
+                if (selection.active) {
+                    Spacer(Modifier.height(8.dp))
+                    SelectionBar(selection)
+                } else if (current != null) {
                     Spacer(Modifier.height(8.dp))
                     MiniPlayer(current)
                 }

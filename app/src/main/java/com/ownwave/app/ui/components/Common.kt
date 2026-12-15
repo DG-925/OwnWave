@@ -3,6 +3,7 @@ package com.ownwave.app.ui.components
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -59,6 +61,10 @@ interface Navigator {
     fun openNowPlaying()
     fun openSettings()
     fun openLiked()
+    fun openAllSongs()
+    fun openFolder(path: String)
+    fun openImport()
+    fun openEqualizer()
     fun openPlaylist(id: Long)
     fun addToPlaylist(songIds: List<Long>)
     fun back()
@@ -66,6 +72,7 @@ interface Navigator {
 
 val LocalNavigator = staticCompositionLocalOf<Navigator> { error("No navigator") }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SongRow(
     song: Song,
@@ -76,19 +83,32 @@ fun SongRow(
     index: Int? = null,
     playlistId: Long? = null,
 ) {
+    val selection = LocalSelection.current
+    val selected = song.id in selection
     Row(
         modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .background(if (selected) Wave.Violet.copy(alpha = 0.18f) else Color.Transparent)
+            .combinedClickable(
+                onClick = { if (selection.active) selection.toggle(song.id) else onClick() },
+                onLongClick = { selection.toggle(song.id) },
+            )
             .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (showArt) {
-            Artwork(song.art, Modifier.size(50.dp), RoundedCornerShape(8.dp), sizeHint = 50.dp)
+            Box {
+                Artwork(song.art, Modifier.size(50.dp), RoundedCornerShape(8.dp), sizeHint = 50.dp)
+                if (selected) Box(
+                    Modifier.size(50.dp).background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(8.dp)),
+                    contentAlignment = Alignment.Center
+                ) { Icon(Icons.Rounded.CheckCircle, null, tint = Wave.Cyan) }
+            }
             Spacer(Modifier.width(14.dp))
         } else if (index != null) {
             Box(Modifier.width(32.dp), contentAlignment = Alignment.CenterStart) {
-                if (isCurrent) Icon(Icons.Rounded.GraphicEq, null, tint = Wave.Cyan, modifier = Modifier.size(18.dp))
+                if (selected) Icon(Icons.Rounded.CheckCircle, null, tint = Wave.Cyan, modifier = Modifier.size(20.dp))
+                else if (isCurrent) Icon(Icons.Rounded.GraphicEq, null, tint = Wave.Cyan, modifier = Modifier.size(18.dp))
                 else Text("$index", style = MaterialTheme.typography.bodyMedium, color = Wave.TextSecondary)
             }
         }
@@ -108,7 +128,7 @@ fun SongRow(
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }
-        SongMenuButton(song, playlistId = playlistId)
+        if (!selection.active) SongMenuButton(song, playlistId = playlistId) else Spacer(Modifier.size(48.dp))
     }
 }
 

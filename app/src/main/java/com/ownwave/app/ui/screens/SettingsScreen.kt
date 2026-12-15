@@ -23,7 +23,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Update
@@ -116,7 +118,11 @@ fun SettingsScreen(contentPadding: PaddingValues) {
             Switch(autoUpdate, { autoUpdate = it; app.updates.autoCheck = it }, colors = switchColors())
         }) { autoUpdate = !autoUpdate; app.updates.autoCheck = autoUpdate }
 
+        Group("Sound")
+        SettingRow(Icons.Rounded.GraphicEq, "Equalizer", "Bass boost and sound presets") { nav.openEqualizer() }
+
         Group("Library")
+        SettingRow(Icons.Rounded.Link, "Import from Spotify", "Rebuild a playlist from songs on your phone") { nav.openImport() }
         SettingRow(Icons.Rounded.Refresh, "Rescan music", if (scanning) "Scanning…" else "Look for new songs on this device") {
             scope.launch { app.music.scan() }
         }

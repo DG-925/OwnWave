@@ -70,11 +70,12 @@ jobs:
           make_latest: true
           body: |
             ## What's new
-            - **Playlists**: create, rename, delete; add songs, albums or artists; cover mosaics
-            - **Synced lyrics** in the player and full screen (tap a line to jump)
-            - **Sleep timer** with fade-out, or stop at the end of the song
-            - Library sorting (title, artist, recently added, most played, year)
-            - Plus everything from 1.0: music scanning, online cover art, background playback, in-app updates
+            - **Import from Spotify**: paste a playlist or album link and Own Wave rebuilds it from the songs on your phone, listing any you're missing (you can also paste a plain song list)
+            - **All Songs**: one place with every song on your phone, on Home and in your Library
+            - **Multi-select**: long-press songs to play, queue, like or add many at once to a playlist
+            - **Folders** tab to browse music by folder
+            - **Equalizer** with presets, 5-band control and bass boost (Settings → Equalizer)
+            - Also included: playlists, synced lyrics, sleep timer, library sorting
 
             **Install:** download the APK below and open it on your phone (Android 8.0+).
             If you already have Own Wave, it will offer this update itself.

@@ -32,6 +32,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Search
@@ -44,6 +47,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,6 +72,7 @@ import com.ownwave.app.ui.components.ArtistIcon
 import com.ownwave.app.ui.components.Artwork
 import com.ownwave.app.ui.components.EmptyState
 import com.ownwave.app.ui.components.LocalNavigator
+import com.ownwave.app.ui.components.LocalSelection
 import com.ownwave.app.ui.components.NameDialog
 import com.ownwave.app.ui.components.PlaylistArt
 import com.ownwave.app.ui.components.SectionHeader
@@ -196,7 +201,7 @@ private fun BrowseGrid(albums: List<Album>) {
     }
 }
 
-private enum class LibTab(val label: String) { Playlists("Playlists"), Songs("Songs"), Albums("Albums"), Artists("Artists") }
+private enum class LibTab(val label: String) { Playlists("Playlists"), Songs("Songs"), Albums("Albums"), Artists("Artists"), Folders("Folders") }
 
 private enum class SongSort(val label: String) { Title("Title"), Artist("Artist"), Added("Recently added"), Plays("Most played") }
 private enum class AlbumSort(val label: String) { Title("Title"), Artist("Artist"), Year("Year"), Added("Recently added") }
@@ -259,6 +264,12 @@ fun LibraryScreen(contentPadding: PaddingValues) {
                         title = "Liked Songs", subtitle = "Playlist • ${liked.size} songs", onClick = { nav.openLiked() }
                     )
                 }
+                item {
+                    LibraryEntry(
+                        art = { m -> Box(m.background(Brush.linearGradient(listOf(Wave.Cyan, Color(0xFF2563EB)))), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.LibraryMusic, null, tint = Color.White) } },
+                        title = "All Songs", subtitle = "Everything on your phone • ${library.songs.size} songs", onClick = { nav.openAllSongs() }
+                    )
+                }
                 items(playlists, key = { it.id }) { p ->
                     LibraryEntry(
                         art = { m -> PlaylistArt(p, library, m, RoundedCornerShape(8.dp), 64.dp) },
@@ -271,9 +282,26 @@ fun LibraryScreen(contentPadding: PaddingValues) {
                         title = "Create playlist", subtitle = "Build your own mix", onClick = { creating = true }
                     )
                 }
+                item {
+                    LibraryEntry(
+                        art = { m -> Box(m.background(Color(0xFF1ED760)), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Link, null, tint = Color.Black) } },
+                        title = "Import from Spotify", subtitle = "Rebuild a playlist from songs on your phone", onClick = { nav.openImport() }
+                    )
+                }
             }
             LibTab.Songs -> LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
-                item { SortRow(SongSort.entries, songSort, { it.label }) { songSort = it } }
+                item {
+                    val selection = LocalSelection.current
+                    SideEffect { selection.visible = songs }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SortRow(SongSort.entries, songSort, { it.label }) { songSort = it }
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            "Long-press to select", style = MaterialTheme.typography.labelSmall, color = Wave.TextSecondary,
+                            modifier = Modifier.padding(end = 16.dp, top = 8.dp)
+                        )
+                    }
+                }
                 if (library.loaded && library.songs.isEmpty()) {
                     item { EmptyState("No music found", "Songs on your phone will appear here.") }
                 }
@@ -293,6 +321,14 @@ fun LibraryScreen(contentPadding: PaddingValues) {
                 }
                 items(albums, key = { it.id }) { a -> GridAlbum(a) }
                 if (library.albums.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { EmptyState("No albums yet", "") }
+            }
+            LibTab.Folders -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = contentPadding.calculateBottomPadding())) {
+                items(library.folders.entries.toList(), key = { it.key }) { (path, list) ->
+                    LibraryEntry(
+                        art = { m -> Box(m.background(Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFFB45309)))), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Folder, null, tint = Color.White) } },
+                        title = path.substringAfterLast('/'), subtitle = "$path • ${list.size} songs", onClick = { nav.openFolder(path) }
+                    )
+                }
             }
             LibTab.Artists -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = contentPadding.calculateBottomPadding())) {
                 items(library.artists, key = { it.name }) { a -> ArtistRow(a) }

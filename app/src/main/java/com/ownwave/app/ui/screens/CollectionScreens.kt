@@ -27,6 +27,8 @@ import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -42,6 +44,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -67,6 +70,7 @@ import com.ownwave.app.ui.components.Artwork
 import com.ownwave.app.ui.components.EmptyState
 import com.ownwave.app.ui.components.GradientPlayButton
 import com.ownwave.app.ui.components.LocalNavigator
+import com.ownwave.app.ui.components.LocalSelection
 import com.ownwave.app.ui.components.NameDialog
 import com.ownwave.app.ui.components.PlaylistArt
 import com.ownwave.app.ui.components.SectionHeader
@@ -136,6 +140,40 @@ fun LikedScreen(contentPadding: PaddingValues) {
         },
         artShape = RoundedCornerShape(12.dp),
         empty = { EmptyState("Songs you like will appear here", "Tap the heart on any song to save it.") }
+    )
+}
+
+@Composable
+fun AllSongsScreen(contentPadding: PaddingValues) {
+    val library by OwnWaveApp.instance.music.library.collectAsState()
+    CollectionScreen(
+        title = "All Songs",
+        subtitle = "${plural(library.songs.size, "song")}, ${formatDuration(library.songs.sumOf { it.durationMs })}",
+        songs = library.songs, numbered = false, contentPadding = contentPadding, color = Color(0xFF16405A),
+        headerArt = { m ->
+            Box(m.background(Brush.linearGradient(listOf(Wave.Cyan, Color(0xFF2563EB))), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.LibraryMusic, null, tint = Color.White, modifier = Modifier.size(84.dp))
+            }
+        },
+        artShape = RoundedCornerShape(12.dp),
+        empty = { EmptyState("No music found", "Songs on your phone will appear here.") }
+    )
+}
+
+@Composable
+fun FolderScreen(path: String, contentPadding: PaddingValues) {
+    val library by OwnWaveApp.instance.music.library.collectAsState()
+    val songs = library.folders[path].orEmpty()
+    CollectionScreen(
+        title = path.substringAfterLast('/'),
+        subtitle = "$path • ${plural(songs.size, "song")}",
+        songs = songs, numbered = false, contentPadding = contentPadding, color = Color(0xFF3A3320),
+        headerArt = { m ->
+            Box(m.background(Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFFB45309))), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Folder, null, tint = Color.White, modifier = Modifier.size(84.dp))
+            }
+        },
+        artShape = RoundedCornerShape(12.dp),
     )
 }
 
@@ -228,6 +266,8 @@ private fun CollectionScreen(
         }
     }
     val playingThis = state.isPlaying && songs.any { it.id == state.currentId }
+    val selection = LocalSelection.current
+    SideEffect { selection.visible = songs }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = contentPadding) {
