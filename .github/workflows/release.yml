@@ -1,42 +1,82 @@
 name: Release
 
-# Push a tag like v1.0.1 and this builds the signed APK and publishes a GitHub release.
-# The app checks the latest release on launch and offers the update in-app.
+# Publishes a GitHub release whenever the app version in app/build.gradle.kts changes
+# (or when a v* tag is pushed). The app checks the latest release and offers the update in-app.
 on:
   push:
+    branches: ["main", "claude/**"]
+    paths: ["app/build.gradle.kts", ".github/workflows/release.yml"]
     tags: ["v*"]
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Read version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(grep -oP 'appVersionName = "\K[^"]+' app/build.gradle.kts)
+          echo "tag=v$V" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release v$V already exists, nothing to do."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/setup-java@v4
+        if: steps.version.outputs.exists != 'true'
         with:
           distribution: temurin
           java-version: 17
       - uses: android-actions/setup-android@v3
+        if: steps.version.outputs.exists != 'true'
       - uses: gradle/actions/setup-gradle@v4
+        if: steps.version.outputs.exists != 'true'
+
       - name: Restore signing key
+        if: steps.version.outputs.exists != 'true'
         env:
           KEYSTORE_B64: ${{ secrets.OWNWAVE_KEYSTORE_B64 }}
         run: |
           if [ -z "$KEYSTORE_B64" ]; then echo "::error::Add the OWNWAVE_KEYSTORE_B64 secret (see README)"; exit 1; fi
           echo "$KEYSTORE_B64" | base64 -d > keystore/ownwave-release.jks
+
       - name: Build release APK
+        if: steps.version.outputs.exists != 'true'
         env:
           OWNWAVE_STORE_PASSWORD: ${{ secrets.OWNWAVE_KEY_PASSWORD }}
           OWNWAVE_KEY_PASSWORD: ${{ secrets.OWNWAVE_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease
-      - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk "OwnWave-${GITHUB_REF_NAME}.apk"
+        run: |
+          ./gradlew assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "OwnWave-${{ steps.version.outputs.tag }}.apk"
+
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: steps.version.outputs.exists != 'true'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Own Wave ${{ steps.version.outputs.tag }}
           files: OwnWave-*.apk
-          generate_release_notes: true
+          make_latest: true
+          body: |
+            ## What's new
+            - **Playlists**: create, rename, delete; add songs, albums or artists; cover mosaics
+            - **Synced lyrics** in the player and full screen (tap a line to jump)
+            - **Sleep timer** with fade-out, or stop at the end of the song
+            - Library sorting (title, artist, recently added, most played, year)
+            - Plus everything from 1.0: music scanning, online cover art, background playback, in-app updates
+
+            **Install:** download the APK below and open it on your phone (Android 8.0+).
+            If you already have Own Wave, it will offer this update itself.

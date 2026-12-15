@@ -32,9 +32,10 @@ and open it on your phone (allow "install unknown apps" for your browser/files a
 
 ## Releasing a new version
 
-1. Bump `appVersionCode` and `appVersionName` in `app/build.gradle.kts`.
-2. Commit, then tag and push: `git tag v1.0.1 && git push origin v1.0.1`.
-3. The **Release** GitHub Action builds the signed APK and publishes the release. Installed apps will offer the update.
+1. Bump `appVersionCode` and `appVersionName` in `app/build.gradle.kts` (and update the notes in
+   `.github/workflows/release.yml`).
+2. Commit and push. The **Release** GitHub Action sees the new version, builds the signed APK and publishes
+   release `v<version>`. Installed apps will offer the update.
 
 Updates only install over the old app if every release is signed with the same key, which is kept out of
 this public repository. One-time setup for the Action, under *Settings → Secrets and variables → Actions*:
