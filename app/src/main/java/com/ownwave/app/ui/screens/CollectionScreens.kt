@@ -133,10 +133,10 @@ fun LikedScreen(contentPadding: PaddingValues) {
     val songs = remember(library, liked) { liked.mapNotNull { library.songsById[it] ?: app.song(it) } }
     CollectionScreen(
         title = "Liked Songs", subtitle = plural(songs.size, "song"), songs = songs, numbered = false,
-        contentPadding = contentPadding, color = Color(0xFF2A2A2A),
+        contentPadding = contentPadding, color = Color(0xFFE4E1DC),
         headerArt = { m ->
             Box(m.background(Wave.silverGradient, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Favorite, null, tint = Color.Black, modifier = Modifier.size(84.dp))
+                Icon(Icons.Rounded.Favorite, null, tint = Color.White, modifier = Modifier.size(84.dp))
             }
         },
         artShape = RoundedCornerShape(12.dp),
@@ -150,10 +150,10 @@ fun AllSongsScreen(contentPadding: PaddingValues) {
     CollectionScreen(
         title = "All Songs",
         subtitle = "${plural(library.songs.size, "song")}, ${formatDuration(library.songs.sumOf { it.durationMs })}",
-        songs = library.songs, numbered = false, contentPadding = contentPadding, color = Color(0xFF2A2A2A),
+        songs = library.songs, numbered = false, contentPadding = contentPadding, color = Color(0xFFE4E1DC),
         headerArt = { m ->
             Box(m.background(Wave.greyGradient, RoundedCornerShape(12.dp)).glass(RoundedCornerShape(12.dp), 0.02f), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.LibraryMusic, null, tint = Color.White, modifier = Modifier.size(84.dp))
+                Icon(Icons.Rounded.LibraryMusic, null, tint = Color.Black, modifier = Modifier.size(84.dp))
             }
         },
         artShape = RoundedCornerShape(12.dp),
@@ -185,10 +185,10 @@ fun FolderScreen(path: String, contentPadding: PaddingValues) {
     CollectionScreen(
         title = path.substringAfterLast('/'),
         subtitle = "$path • ${plural(songs.size, "song")}",
-        songs = songs, numbered = false, contentPadding = contentPadding, color = Color(0xFF2A2A2A),
+        songs = songs, numbered = false, contentPadding = contentPadding, color = Color(0xFFE4E1DC),
         headerArt = { m ->
             Box(m.background(Wave.greyGradient, RoundedCornerShape(12.dp)).glass(RoundedCornerShape(12.dp), 0.02f), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Folder, null, tint = Color.White, modifier = Modifier.size(84.dp))
+                Icon(Icons.Rounded.Folder, null, tint = Color.Black, modifier = Modifier.size(84.dp))
             }
         },
         artShape = RoundedCornerShape(12.dp),

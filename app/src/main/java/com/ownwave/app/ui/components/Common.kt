@@ -97,7 +97,7 @@ fun SongRow(
     Row(
         modifier
             .fillMaxWidth()
-            .background(if (selected) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+            .background(if (selected) Color.Black.copy(alpha = 0.10f) else Color.Transparent)
             .combinedClickable(
                 onClick = { if (selection.active) selection.toggle(song.id) else onClick() },
                 onLongClick = { selection.toggle(song.id) },
@@ -109,7 +109,7 @@ fun SongRow(
             Box {
                 Artwork(song.art, Modifier.size(52.dp), RoundedCornerShape(16.dp), sizeHint = 52.dp)
                 if (selected) Box(
-                    Modifier.size(52.dp).background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(16.dp)),
+                    Modifier.size(52.dp).background(Color.White.copy(alpha = 0.5f), RoundedCornerShape(16.dp)),
                     contentAlignment = Alignment.Center
                 ) { Icon(Icons.Rounded.CheckCircle, null, tint = Wave.Cyan) }
             }
@@ -124,14 +124,14 @@ fun SongRow(
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isCurrent && showArt) {
-                    Icon(Icons.Rounded.GraphicEq, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.GraphicEq, null, tint = Color.Black, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(
                     song.title,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
-                    color = if (isCurrent) Color.White else Color(0xFFE2E2E2),
+                    color = if (isCurrent) Color.Black else Color(0xFF2B2B2B),
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
@@ -213,11 +213,11 @@ fun GradientPlayButton(onClick: () -> Unit, size: Dp = 56.dp, icon: ImageVector)
     Box(
         Modifier
             .size(size)
-            .background(Color.White, CircleShape)
+            .background(Color.Black, CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, null, tint = Color.Black, modifier = Modifier.size(size * 0.5f))
+        Icon(icon, null, tint = Color.White, modifier = Modifier.size(size * 0.5f))
     }
 }
 

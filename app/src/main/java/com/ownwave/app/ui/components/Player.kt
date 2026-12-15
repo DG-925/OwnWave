@@ -28,6 +28,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.ui.draw.shadow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -69,7 +71,7 @@ fun rememberPlaybackPosition(isPlaying: Boolean, songId: Long?, intervalMs: Long
     }
 }
 
-/** Floating glass pill: spinning round cover with a progress ring, title, play and next. */
+/** Black floating bar: square cover, title, previous / play / next, thin progress line. */
 @Composable
 fun MiniPlayer(song: Song, modifier: Modifier = Modifier) {
     val app = OwnWaveApp.instance
@@ -79,14 +81,14 @@ fun MiniPlayer(song: Song, modifier: Modifier = Modifier) {
     val progress = if (state.durationMs > 0) (position.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
     var dragX by remember { mutableFloatStateOf(0f) }
     val animatedDrag by animateFloatAsState(dragX, label = "drag")
-    val spin = rememberSpin(state.isPlaying, 12_000)
+    val shape = RoundedCornerShape(24.dp)
 
-    Row(
+    Box(
         Modifier
-            .padding(horizontal = 12.dp)
+            .padding(horizontal = 14.dp)
             .fillMaxWidth()
-            .then(modifier)
-            .glass(RoundedCornerShape(30.dp), 0.06f)
+            .shadow(18.dp, shape)
+            .background(Wave.Ink, shape)
             .clickable { nav.openNowPlaying() }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
@@ -97,40 +99,40 @@ fun MiniPlayer(song: Song, modifier: Modifier = Modifier) {
                     onDragCancel = { dragX = 0f },
                 ) { _, amount -> dragX = (dragX + amount).coerceIn(-300f, 300f) }
             }
-            .padding(start = 8.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
     ) {
-        // round cover inside a progress ring
-        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxSize()) {
-                val w = 2.5.dp.toPx()
-                drawArc(Color.White.copy(alpha = 0.18f), 0f, 360f, false, style = Stroke(w))
-                drawArc(Color.White, -90f, 360f * progress, false, style = Stroke(w, cap = StrokeCap.Round))
-            }
-            Artwork(song.art, Modifier.size(39.dp).graphicsLayer { rotationZ = spin }, CircleShape, sizeHint = 44.dp)
-        }
-        Spacer(Modifier.width(12.dp))
-        AnimatedContent(
-            targetState = song,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
-            contentKey = { it.id },
-            modifier = Modifier.weight(1f).graphicsLayer { translationX = animatedDrag * 0.4f },
-            label = "mini"
-        ) { s ->
-            Column {
-                Text(s.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(s.artist, style = MaterialTheme.typography.bodySmall, color = Wave.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        Box(
-            Modifier.size(42.dp).background(Color.White, CircleShape).clickable { app.player.togglePlay() },
-            contentAlignment = Alignment.Center
+        Row(
+            Modifier.fillMaxWidth().padding(start = 10.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play/pause", tint = Color.Black, modifier = Modifier.size(24.dp))
+            AnimatedContent(
+                targetState = song,
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                contentKey = { it.id },
+                modifier = Modifier.weight(1f).graphicsLayer { translationX = animatedDrag * 0.4f },
+                label = "mini"
+            ) { s ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Artwork(s.art, Modifier.size(44.dp), RoundedCornerShape(12.dp), sizeHint = 44.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(s.title, style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(s.artist, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+            IconButton(onClick = { app.player.previous() }) { Icon(Icons.Rounded.SkipPrevious, "Previous", tint = Color.White) }
+            Box(
+                Modifier.size(42.dp).background(Color.White, CircleShape).clickable { app.player.togglePlay() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play/pause", tint = Wave.Ink, modifier = Modifier.size(24.dp))
+            }
+            IconButton(onClick = { app.player.next() }, enabled = state.hasNext) {
+                Icon(Icons.Rounded.SkipNext, "Next", tint = Color.White)
+            }
         }
-        IconButton(onClick = { app.player.next() }, enabled = state.hasNext) {
-            Icon(Icons.Rounded.SkipNext, "Next")
-        }
+        // progress line along the bottom edge
+        Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 22.dp, vertical = 5.dp).fillMaxWidth().height(2.dp).background(Color.White.copy(alpha = 0.18f), RoundedCornerShape(1.dp)))
+        Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 22.dp, vertical = 5.dp).fillMaxWidth(progress).height(2.dp).background(Color.White, RoundedCornerShape(1.dp)))
     }
 }
-

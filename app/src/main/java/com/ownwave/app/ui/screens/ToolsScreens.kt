@@ -88,7 +88,7 @@ private fun ToolHeader(title: String) {
     }
 }
 
-private val SpotifyGreen = Color.White
+private val SpotifyGreen = Color.Black
 
 /** UI state of the import screen; exposed so screenshot tests can show a finished import. */
 sealed interface ImportUi {
@@ -138,8 +138,8 @@ fun ImportScreen(contentPadding: PaddingValues, initial: ImportUi = ImportUi.Idl
                             label = { Text(label) }, shape = RoundedCornerShape(50), border = null,
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = Wave.SurfaceHigh, labelColor = Wave.TextPrimary,
-                                selectedContainerColor = Color.White,
-                                selectedLabelColor = Color.Black
+                                selectedContainerColor = Color.Black,
+                                selectedLabelColor = Color.White
                             )
                         )
                     }
@@ -168,10 +168,10 @@ fun ImportScreen(contentPadding: PaddingValues, initial: ImportUi = ImportUi.Idl
                 Spacer(Modifier.height(14.dp))
                 Button(
                     onClick = ::run, enabled = input.isNotBlank() && ui != ImportUi.Loading,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Black, contentColor = Color.White),
                     shape = RoundedCornerShape(50), modifier = Modifier.fillMaxWidth().height(50.dp)
                 ) {
-                    if (ui == ImportUi.Loading) CircularProgressIndicator(Modifier.size(22.dp), color = Color.White, strokeWidth = 2.dp)
+                    if (ui == ImportUi.Loading) CircularProgressIndicator(Modifier.size(22.dp), color = Color.Black, strokeWidth = 2.dp)
                     else Text("Find my songs", style = MaterialTheme.typography.titleMedium)
                 }
                 Spacer(Modifier.height(12.dp))
@@ -192,7 +192,7 @@ fun ImportScreen(contentPadding: PaddingValues, initial: ImportUi = ImportUi.Idl
                     Modifier.padding(20.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x33E5484D)).padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Rounded.ErrorOutline, null, tint = Color(0xFFFF8A8A))
+                    Icon(Icons.Rounded.ErrorOutline, null, tint = Wave.Danger)
                     Spacer(Modifier.width(10.dp))
                     Text(s.message)
                 }
@@ -202,7 +202,7 @@ fun ImportScreen(contentPadding: PaddingValues, initial: ImportUi = ImportUi.Idl
                 item {
                     Column(
                         Modifier.padding(20.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xFF262626), Wave.Surface))).padding(18.dp)
+                            .background(Brush.linearGradient(listOf(Color(0xFFF1EFEB), Wave.Surface))).padding(18.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.CheckCircle, null, tint = SpotifyGreen)
@@ -223,7 +223,7 @@ fun ImportScreen(contentPadding: PaddingValues, initial: ImportUi = ImportUi.Idl
                                 nav.openPlaylist(p.id)
                             },
                             enabled = r.matched.isNotEmpty(),
-                            colors = ButtonDefaults.buttonColors(containerColor = SpotifyGreen, contentColor = Color.Black),
+                            colors = ButtonDefaults.buttonColors(containerColor = SpotifyGreen, contentColor = Color.White),
                             shape = RoundedCornerShape(50), modifier = Modifier.fillMaxWidth()
                         ) { Text("Create playlist (${r.matched.size} songs)", fontWeight = FontWeight.Bold) }
                     }
@@ -313,7 +313,7 @@ fun EqualizerScreen(contentPadding: PaddingValues) {
                     Text("Equalizer", style = MaterialTheme.typography.titleMedium)
                     Text(if (eq.enabled) "On" else "Off", style = MaterialTheme.typography.bodySmall, color = Wave.TextSecondary)
                 }
-                Switch(eq.enabled, { effects.setEnabled(it) }, colors = SwitchDefaults.colors(checkedTrackColor = Color.White, checkedThumbColor = Color.Black, uncheckedTrackColor = Wave.SurfaceHigh))
+                Switch(eq.enabled, { effects.setEnabled(it) }, colors = SwitchDefaults.colors(checkedTrackColor = Color.Black, checkedThumbColor = Color.White, uncheckedTrackColor = Wave.SurfaceHigh))
             }
         }
         item {
@@ -324,7 +324,7 @@ fun EqualizerScreen(contentPadding: PaddingValues) {
                         shape = RoundedCornerShape(50), border = null,
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = Wave.SurfaceHigh, labelColor = Wave.TextPrimary,
-                            selectedContainerColor = Color.White, selectedLabelColor = Color.Black
+                            selectedContainerColor = Color.Black, selectedLabelColor = Color.White
                         )
                     )
                 }
@@ -346,7 +346,7 @@ fun EqualizerScreen(contentPadding: PaddingValues) {
                                 value = level.toFloat(),
                                 onValueChange = { effects.setBand(i, it.toInt()) },
                                 valueRange = eq.minLevel.toFloat()..eq.maxLevel.toFloat(),
-                                colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Wave.Violet, inactiveTrackColor = Wave.SurfaceHigh),
+                                colors = SliderDefaults.colors(thumbColor = Color.Black, activeTrackColor = Wave.Violet, inactiveTrackColor = Wave.SurfaceHigh),
                                 modifier = Modifier.vertical().width(200.dp).height(40.dp)
                             )
                         }
@@ -360,7 +360,7 @@ fun EqualizerScreen(contentPadding: PaddingValues) {
                 Text("Bass boost", style = MaterialTheme.typography.titleMedium)
                 Slider(
                     value = eq.bass.toFloat(), onValueChange = { effects.setBass(it.toInt()) }, valueRange = 0f..1000f,
-                    colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Wave.Cyan, inactiveTrackColor = Wave.SurfaceHigh)
+                    colors = SliderDefaults.colors(thumbColor = Color.Black, activeTrackColor = Wave.Cyan, inactiveTrackColor = Wave.SurfaceHigh)
                 )
             }
         }

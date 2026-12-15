@@ -59,8 +59,8 @@ fun WavySeekBar(
     onSeek: (Float) -> Unit,
     modifier: Modifier = Modifier,
     onDrag: (Float?) -> Unit = {},
-    color: Color = Color.White,
-    track: Color = Color.White.copy(alpha = 0.22f),
+    color: Color = Color.Black,
+    track: Color = Color.Black.copy(alpha = 0.22f),
 ) {
     val phase by rememberInfiniteTransition(label = "wave").animateFloat(
         0f, (2 * PI).toFloat(), infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Restart), label = "phase"

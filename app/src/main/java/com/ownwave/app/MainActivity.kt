@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.SystemBarStyle
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -124,7 +125,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+        )
         super.onCreate(savedInstanceState)
         val app = application as OwnWaveApp
 
@@ -278,7 +282,7 @@ internal fun OwnWaveRoot(
             // Bottom: floating glass mini player + floating pill navigation.
             val glassStyle = HazeStyle(
                 backgroundColor = Wave.Background,
-                tint = HazeTint(Color(0xFF141416).copy(alpha = 0.62f)),
+                tint = HazeTint(Color.White.copy(alpha = 0.72f)),
                 blurRadius = 26.dp,
                 noiseFactor = 0.05f,
             )
@@ -326,7 +330,7 @@ private fun BottomBar(nav: NavHostController, glass: Modifier) {
     ) {
         tabs.forEach { (r, label, icon) ->
             val selected = route == r
-            val bg by animateColorAsState(if (selected) Color.White else Color.Transparent, label = "tab")
+            val bg by animateColorAsState(if (selected) Color.Black else Color.Transparent, label = "tab")
             Box(
                 Modifier.size(50.dp).clip(CircleShape).background(bg)
                     .clickable {
@@ -338,7 +342,7 @@ private fun BottomBar(nav: NavHostController, glass: Modifier) {
                     },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, label, tint = if (selected) Color.Black else Wave.TextSecondary)
+                Icon(icon, label, tint = if (selected) Color.White else Wave.TextSecondary)
             }
         }
     }
@@ -348,7 +352,7 @@ private fun BottomBar(nav: NavHostController, glass: Modifier) {
 internal fun PermissionScreen(onRequest: () -> Unit) {
     Column(
         Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF222222), Wave.Background)))
+            .background(Brush.verticalGradient(listOf(Color(0xFFE6E3DE), Wave.Background)))
             .navigationBarsPadding()
             .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -365,7 +369,7 @@ internal fun PermissionScreen(onRequest: () -> Unit) {
         Spacer(Modifier.height(36.dp))
         Button(
             onClick = onRequest,
-            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+            colors = ButtonDefaults.buttonColors(containerColor = Color.Black, contentColor = Color.White),
             shape = RoundedCornerShape(50),
             modifier = Modifier.fillMaxWidth().height(54.dp)
         ) { Text("Allow access to music", style = MaterialTheme.typography.titleMedium) }
@@ -392,7 +396,7 @@ private fun UpdateDialog() {
                 }
             },
             confirmButton = {
-                Button(onClick = { scope.launch { app.updates.download(s.release) } }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
+                Button(onClick = { scope.launch { app.updates.download(s.release) } }, colors = ButtonDefaults.buttonColors(containerColor = Color.Black, contentColor = Color.White)) {
                     Text("Update")
                 }
             },
@@ -423,7 +427,7 @@ private fun UpdateDialog() {
                 )
             },
             confirmButton = {
-                Button(onClick = { app.updates.install(s.file) }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) { Text("Install") }
+                Button(onClick = { app.updates.install(s.file) }, colors = ButtonDefaults.buttonColors(containerColor = Color.Black, contentColor = Color.White)) { Text("Install") }
             },
             dismissButton = { TextButton(onClick = { app.updates.dismiss() }) { Text("Later") } }
         )

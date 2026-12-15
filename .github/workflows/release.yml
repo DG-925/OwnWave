@@ -70,13 +70,12 @@ jobs:
           make_latest: true
           body: |
             ## What's new
-            - **Brand-new design**:
-              - Floating pill navigation bar and a floating mini player with a spinning round cover and a progress ring
-              - Home: greeting header, search bar, filter chips (All, Playlists, Albums, Artists, Songs), a swipeable featured carousel, and Your Playlists, Top Artists, New Albums and Song List sections
-              - Player: a flower-shaped cover that turns like a record while playing, a wavy progress line, controls in a glass pill, and a live lyrics card at the bottom
-              - New Poppins font and rounder covers everywhere
-            - **Liked Songs** is now a tab in the bottom bar
-            - Removed the Online tab
+            - **New light design** (a mix of options 1 and 2):
+              - Clean off-white and white with bold black type (Plus Jakarta Sans)
+              - Home: big "Music" title, black search button, greeting, black and white filter chips, featured banners with flower-shaped covers, New Albums, Your Playlists, flower-shaped Top Artists and a Song List with black play buttons
+              - Player: "Current Track" header with round buttons, flower-shaped cover, spaced capital title, wavy black progress line, big black play button and a white lyrics card
+              - Black floating mini player and a white floating navigation bar
+            - New app icon to match
 
             **Install:** download the APK below and open it on your phone (Android 8.0+).
             If you already have Own Wave, it will offer this update itself.

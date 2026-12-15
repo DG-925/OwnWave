@@ -61,7 +61,7 @@ fun SelectionBar(selection: SongSelection, modifier: Modifier = Modifier) {
     val songs = selection.ids.mapNotNull { app.song(it) }
     Column(
         modifier.fillMaxWidth().padding(horizontal = 12.dp)
-            .background(Color(0xFF17171A).copy(alpha = 0.96f), RoundedCornerShape(26.dp))
+            .background(Color.White, RoundedCornerShape(26.dp))
             .glass(RoundedCornerShape(26.dp), 0.06f)
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -55,6 +55,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.shadow
+import com.ownwave.app.ui.components.scallopShape
 import com.ownwave.app.OwnWaveApp
 import com.ownwave.app.data.Album
 import com.ownwave.app.data.ArtKey
@@ -122,45 +128,44 @@ fun HomeScreen(contentPadding: PaddingValues) {
     val show = { f: HomeFilter -> filter == HomeFilter.All || filter == f }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
-        // header: avatar badge, greeting, settings
+        // header: big "Music" title, black search button, settings
         item {
             Row(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 16.dp),
+                Modifier.fillMaxWidth().statusBarsPadding().padding(start = 22.dp, end = 18.dp, top = 18.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(Modifier.size(46.dp).background(Wave.silverGradient, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.GraphicEq, null, tint = Color.Black, modifier = Modifier.size(24.dp))
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("$greeting,", style = MaterialTheme.typography.bodySmall, color = Wave.TextSecondary)
-                    Text("Welcome back", style = MaterialTheme.typography.titleLarge)
-                }
-                GlassCircle(onClick = { nav.openSettings() }) { Icon(Icons.Rounded.Settings, "Settings", modifier = Modifier.size(22.dp)) }
-            }
-        }
-        // search pill
-        item {
-            Row(
-                Modifier.padding(horizontal = 20.dp, vertical = 16.dp).fillMaxWidth().glass(RoundedCornerShape(50))
-                    .clickable { nav.openSearch() }.padding(horizontal = 18.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Rounded.Search, null, tint = Wave.TextSecondary, modifier = Modifier.size(20.dp))
+                Text("Music", style = MaterialTheme.typography.headlineLarge.copy(fontSize = 36.sp), modifier = Modifier.weight(1f))
+                Box(
+                    Modifier.size(46.dp).background(Wave.Ink, CircleShape).clickable { nav.openSearch() },
+                    contentAlignment = Alignment.Center
+                ) { Icon(Icons.Rounded.Search, "Search", tint = Color.White, modifier = Modifier.size(22.dp)) }
                 Spacer(Modifier.width(10.dp))
-                Text("Search songs, albums or artists", color = Wave.TextSecondary, style = MaterialTheme.typography.bodyMedium)
+                GlassCircle(onClick = { nav.openSettings() }, size = 46.dp) { Icon(Icons.Rounded.Settings, "Settings", modifier = Modifier.size(22.dp)) }
             }
         }
-        // filter chips
+        // mixed-weight greeting (option 2)
         item {
-            LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append(greeting) }
+                    withStyle(SpanStyle(fontWeight = FontWeight.Normal, color = Wave.TextSecondary)) { append(", what will you\n") }
+                    withStyle(SpanStyle(fontWeight = FontWeight.Normal, color = Wave.TextSecondary)) { append("play ") }
+                    withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append("today?") }
+                },
+                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp, lineHeight = 30.sp),
+                modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 10.dp)
+            )
+        }
+        // chips: black when selected, white otherwise (option 2)
+        item {
+            LazyRow(contentPadding = PaddingValues(horizontal = 22.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(HomeFilter.entries) { f ->
                     val sel = f == filter
                     Text(
-                        f.label, style = MaterialTheme.typography.labelLarge, color = if (sel) Color.Black else Wave.TextPrimary,
+                        f.label, style = MaterialTheme.typography.labelLarge, color = if (sel) Color.White else Wave.Ink,
                         modifier = Modifier.clip(RoundedCornerShape(50))
-                            .then(if (sel) Modifier.background(Color.White) else Modifier.glass(RoundedCornerShape(50)))
-                            .clickable { filter = f }.padding(horizontal = 18.dp, vertical = 9.dp)
+                            .background(if (sel) Wave.Ink else Color.White)
+                            .clickable { filter = f }.padding(horizontal = 18.dp, vertical = 10.dp)
                     )
                 }
             }
@@ -176,28 +181,26 @@ fun HomeScreen(contentPadding: PaddingValues) {
             return@LazyColumn
         }
 
-        // featured carousel with peeking neighbours
+        // featured banners (option 1), with flower covers (option 2)
         if (filter == HomeFilter.All && featured.isNotEmpty()) item {
             val pager = rememberPagerState { featured.size }
-            Spacer(Modifier.height(18.dp))
-            HorizontalPager(
-                pager, contentPadding = PaddingValues(horizontal = 36.dp), pageSpacing = 12.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) { page ->
-                val off = ((pager.currentPage - page) + pager.currentPageOffsetFraction).absoluteValue.coerceIn(0f, 1f)
-                FeaturedCard(
-                    featured[page],
-                    Modifier.graphicsLayer {
-                        val s = lerp(1f, 0.9f, off); scaleX = s; scaleY = s; alpha = lerp(1f, 0.6f, off)
-                    }
-                )
+            HorizontalPager(pager, contentPadding = PaddingValues(horizontal = 22.dp), pageSpacing = 12.dp, modifier = Modifier.fillMaxWidth()) { page ->
+                FeaturedBanner(featured[page])
             }
-            // page dots
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.Center) {
                 repeat(featured.size) { i ->
                     val sel = i == pager.currentPage
                     Box(Modifier.padding(horizontal = 3.dp).height(6.dp).width(if (sel) 18.dp else 6.dp)
-                        .background(if (sel) Color.White else Color.White.copy(alpha = 0.25f), RoundedCornerShape(3.dp)))
+                        .background(if (sel) Wave.Ink else Color.Black.copy(alpha = 0.15f), RoundedCornerShape(3.dp)))
+                }
+            }
+        }
+
+        if (show(HomeFilter.Albums) && newAlbums.isNotEmpty()) {
+            item { SectionTitle("New Albums") { nav.openLibrary() } }
+            item {
+                LazyRow(contentPadding = PaddingValues(horizontal = 22.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    items(newAlbums, key = { it.id }) { AlbumCard(it, 112.dp) }
                 }
             }
         }
@@ -205,27 +208,27 @@ fun HomeScreen(contentPadding: PaddingValues) {
         if (show(HomeFilter.Playlists)) {
             item { SectionTitle("Your Playlists") { nav.openLibrary() } }
             item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                LazyRow(contentPadding = PaddingValues(horizontal = 22.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     item {
                         CoverCard("Liked Songs", "${liked.size} songs", { nav.openLiked() }) { m ->
-                            Box(m.background(Wave.silverGradient), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.Favorite, null, tint = Color.Black, modifier = Modifier.size(42.dp))
+                            Box(m.background(Wave.Ink), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Favorite, null, tint = Color.White, modifier = Modifier.size(36.dp))
                             }
                         }
                     }
                     item {
                         CoverCard("All Songs", "${library.songs.size} songs", { nav.openAllSongs() }) { m ->
-                            Box(m.background(Wave.greyGradient), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.LibraryMusic, null, tint = Color.White, modifier = Modifier.size(42.dp))
+                            Box(m.background(Color.White), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.LibraryMusic, null, tint = Wave.Ink, modifier = Modifier.size(36.dp))
                             }
                         }
                     }
                     items(playlists, key = { it.id }) { p ->
-                        CoverCard(p.name, "${p.songIds.size} songs", { nav.openPlaylist(p.id) }) { m -> PlaylistArt(p, library, m, RoundedCornerShape(0.dp), 150.dp) }
+                        CoverCard(p.name, "${p.songIds.size} songs", { nav.openPlaylist(p.id) }) { m -> PlaylistArt(p, library, m, RoundedCornerShape(0.dp), 130.dp) }
                     }
                     items(mixes, key = { "m${it.index}" }) { mx ->
                         val arts = remember(mx) { mx.songs.distinctBy { it.albumId }.map { it.art }.take(4) }
-                        CoverCard(mx.title, mx.subtitle, { nav.openMix(mx.index) }) { m -> MosaicArt(arts, m, RoundedCornerShape(0.dp), 150.dp) }
+                        CoverCard(mx.title, mx.subtitle, { nav.openMix(mx.index) }) { m -> MosaicArt(arts, m, RoundedCornerShape(0.dp), 130.dp) }
                     }
                 }
             }
@@ -234,17 +237,8 @@ fun HomeScreen(contentPadding: PaddingValues) {
         if (show(HomeFilter.Artists) && topArtists.isNotEmpty()) {
             item { SectionTitle("Top Artists") { nav.openLibrary() } }
             item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    items(topArtists, key = { it.name }) { ArtistCircle(it) }
-                }
-            }
-        }
-
-        if (show(HomeFilter.Albums) && newAlbums.isNotEmpty()) {
-            item { SectionTitle("New Albums") { nav.openLibrary() } }
-            item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    items(newAlbums, key = { it.id }) { AlbumCard(it) }
+                LazyRow(contentPadding = PaddingValues(horizontal = 22.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    items(topArtists, key = { it.name }) { ArtistFlower(it) }
                 }
             }
         }
@@ -260,9 +254,9 @@ fun HomeScreen(contentPadding: PaddingValues) {
         if (filter == HomeFilter.All && rediscover.size >= 4) {
             item { SectionTitle("Rediscover", action = null) }
             item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                LazyRow(contentPadding = PaddingValues(horizontal = 22.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     itemsIndexed(rediscover, key = { _, s -> "r${s.id}" }) { i, s ->
-                        CoverCard(s.title, s.artist, { app.player.play(rediscover, i) }) { m -> Artwork(s.art, m, RoundedCornerShape(0.dp), sizeHint = 150.dp) }
+                        CoverCard(s.title, s.artist, { app.player.play(rediscover, i) }) { m -> Artwork(s.art, m, RoundedCornerShape(0.dp), sizeHint = 130.dp) }
                     }
                 }
             }
@@ -274,10 +268,10 @@ fun HomeScreen(contentPadding: PaddingValues) {
 @Composable
 private fun SectionTitle(title: String, action: String? = "See all", onAction: () -> Unit = {}) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 28.dp, bottom = 12.dp),
+        Modifier.fillMaxWidth().padding(start = 22.dp, end = 14.dp, top = 26.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+        Text(title, style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp), modifier = Modifier.weight(1f))
         action?.let {
             Row(
                 Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onAction).padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
@@ -291,38 +285,54 @@ private fun SectionTitle(title: String, action: String? = "See all", onAction: (
 }
 
 @Composable
-private fun FeaturedCard(f: Featured, modifier: Modifier) {
+private fun FeaturedBanner(f: Featured) {
     val app = OwnWaveApp.instance
-    val shape = RoundedCornerShape(30.dp)
-    Box(modifier.fillMaxWidth().aspectRatio(0.86f).clip(shape).clickable(onClick = f.open)) {
-        if (f.arts.size >= 4) MosaicArt(f.arts, Modifier.fillMaxSize(), shape, 340.dp)
-        else Artwork(f.arts.firstOrNull(), Modifier.fillMaxSize(), shape, sizeHint = 340.dp)
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.8f))))
-        Text(
-            f.tag, style = MaterialTheme.typography.labelSmall, letterSpacing = MaterialTheme.typography.labelSmall.letterSpacing * 2,
-            modifier = Modifier.padding(16.dp).glass(RoundedCornerShape(50), 0.18f).padding(horizontal = 12.dp, vertical = 5.dp)
-        )
-        Row(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(12.dp)
-                .glass(RoundedCornerShape(22.dp), 0.14f).padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(f.title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(f.subtitle, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val flower = remember { scallopShape() }
+    Box(
+        Modifier.fillMaxWidth().height(184.dp).clip(RoundedCornerShape(26.dp))
+            .background(Color(0xFFE9E3DA)).clickable(onClick = f.open)
+    ) {
+        // three overlapping flower covers on the right
+        val arts = (f.arts + f.arts + f.arts).take(3)
+        Box(Modifier.align(Alignment.CenterEnd).size(width = 190.dp, height = 184.dp)) {
+            Artwork(arts.getOrNull(1), Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 6.dp).size(86.dp).shadow(10.dp, flower), flower, sizeHint = 90.dp)
+            Artwork(arts.getOrNull(2), Modifier.align(Alignment.BottomEnd).padding(bottom = 8.dp, end = 48.dp).size(74.dp).shadow(10.dp, flower), flower, sizeHint = 80.dp)
+            Artwork(arts.getOrNull(0), Modifier.align(Alignment.CenterStart).padding(start = 4.dp).size(112.dp).shadow(14.dp, flower), flower, sizeHint = 120.dp)
+        }
+        Column(Modifier.align(Alignment.CenterStart).padding(start = 20.dp).width(150.dp)) {
+            Text(f.tag, style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 2.sp), color = Wave.TextSecondary)
+            Spacer(Modifier.height(4.dp))
+            Text(f.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(f.subtitle, style = MaterialTheme.typography.bodySmall, color = Wave.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(12.dp))
+            Row(
+                Modifier.clip(RoundedCornerShape(50)).background(Wave.Ink).clickable { app.player.play(f.songs) }
+                    .padding(start = 10.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Play", style = MaterialTheme.typography.labelLarge, color = Color.White)
             }
-            Box(
-                Modifier.size(46.dp).background(Color.White, CircleShape).clickable { app.player.play(f.songs) },
-                contentAlignment = Alignment.Center
-            ) { Icon(Icons.Rounded.PlayArrow, "Play", tint = Color.Black) }
         }
     }
 }
 
 @Composable
+private fun ArtistFlower(artist: Artist) {
+    val nav = LocalNavigator.current
+    val flower = remember { scallopShape(lobes = 8, depth = 0.08f) }
+    Column(Modifier.width(78.dp).clickable { nav.openArtist(artist.name) }, horizontalAlignment = Alignment.CenterHorizontally) {
+        Artwork(artist.art, Modifier.size(74.dp), flower, sizeHint = 80.dp, icon = ArtistIcon, colorFilter = Wave.desaturate(0f))
+        Spacer(Modifier.height(6.dp))
+        Text(artist.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
 private fun CoverCard(title: String, subtitle: String, onClick: () -> Unit, art: @Composable (Modifier) -> Unit) {
-    Column(Modifier.width(150.dp).clickable(onClick = onClick)) {
-        Box(Modifier.size(150.dp).clip(RoundedCornerShape(22.dp))) { art(Modifier.fillMaxSize()) }
+    Column(Modifier.width(130.dp).clickable(onClick = onClick)) {
+        Box(Modifier.size(130.dp).clip(RoundedCornerShape(22.dp))) { art(Modifier.fillMaxSize()) }
         Spacer(Modifier.height(8.dp))
         Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Wave.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -333,7 +343,7 @@ private fun CoverCard(title: String, subtitle: String, onClick: () -> Unit, art:
 @Composable
 private fun PlayRow(song: Song, playing: Boolean, onPlay: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onPlay).padding(start = 20.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onPlay).padding(start = 22.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Artwork(song.art, Modifier.size(54.dp), RoundedCornerShape(16.dp), sizeHint = 54.dp)
@@ -344,11 +354,11 @@ private fun PlayRow(song: Song, playing: Boolean, onPlay: () -> Unit) {
         }
         Box(
             Modifier.size(38.dp).clip(CircleShape)
-                .then(if (playing) Modifier.background(Color.White) else Modifier.border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape))
+                .background(Wave.Ink)
                 .clickable(onClick = onPlay),
             contentAlignment = Alignment.Center
         ) {
-            Icon(if (playing) Icons.Rounded.GraphicEq else Icons.Rounded.PlayArrow, "Play", tint = if (playing) Color.Black else Color.White, modifier = Modifier.size(20.dp))
+            Icon(if (playing) Icons.Rounded.GraphicEq else Icons.Rounded.PlayArrow, "Play", tint = Color.White, modifier = Modifier.size(20.dp))
         }
         SongMenuButton(song)
     }
@@ -365,15 +375,4 @@ fun AlbumCard(album: Album, width: Dp = 150.dp) {
     }
 }
 
-@Composable
-private fun ArtistCircle(artist: Artist) {
-    val nav = LocalNavigator.current
-    Column(Modifier.width(84.dp).clickable { nav.openArtist(artist.name) }, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(78.dp).border(1.5.dp, Color.White.copy(alpha = 0.3f), CircleShape).padding(4.dp)) {
-            Artwork(artist.art, Modifier.fillMaxSize(), CircleShape, sizeHint = 78.dp, icon = ArtistIcon)
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(artist.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
 
