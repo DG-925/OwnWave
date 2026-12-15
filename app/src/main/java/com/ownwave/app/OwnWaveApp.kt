@@ -1,0 +1,66 @@
+package com.ownwave.app
+
+import android.app.Application
+import coil.ImageLoader
+import coil.ImageLoaderFactory
+import coil.disk.DiskCache
+import coil.memory.MemoryCache
+import com.ownwave.app.data.ArtworkFetcher
+import com.ownwave.app.data.MusicRepository
+import com.ownwave.app.data.OnlineArtwork
+import com.ownwave.app.playback.PlaybackHistory
+import com.ownwave.app.playback.PlayerConnection
+import com.ownwave.app.update.UpdateManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
+
+class OwnWaveApp : Application(), ImageLoaderFactory {
+
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    val http: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .addInterceptor { chain ->
+                chain.proceed(chain.request().newBuilder().header("User-Agent", "OwnWave/${BuildConfig.VERSION_NAME}").build())
+            }
+            .build()
+    }
+
+    val settings by lazy { getSharedPreferences("settings", MODE_PRIVATE) }
+    val onlineArtwork by lazy {
+        OnlineArtwork(this, http).also { it.enabled = settings.getBoolean("online_art", true) }
+    }
+    val music by lazy { MusicRepository(this, appScope) }
+    val history by lazy { PlaybackHistory(this) }
+    val player by lazy { PlayerConnection(this, appScope, history) }
+    val updates by lazy { UpdateManager(this, http) }
+
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+    }
+
+    override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
+        .okHttpClient { http }
+        .components {
+            add(ArtworkFetcher.Factory(onlineArtwork))
+            add(ArtworkFetcher.KeyerImpl())
+        }
+        .memoryCache { MemoryCache.Builder(this).maxSizePercent(0.20).build() }
+        .diskCache {
+            DiskCache.Builder().directory(cacheDir.resolve("artwork")).maxSizeBytes(250L * 1024 * 1024).build()
+        }
+        .crossfade(180)
+        .respectCacheHeaders(false)
+        .build()
+
+    companion object {
+        lateinit var instance: OwnWaveApp
+            private set
+    }
+}

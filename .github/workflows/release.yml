@@ -1,0 +1,42 @@
+name: Release
+
+# Push a tag like v1.0.1 and this builds the signed APK and publishes a GitHub release.
+# The app checks the latest release on launch and offers the update in-app.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Restore signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.OWNWAVE_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "::error::Add the OWNWAVE_KEYSTORE_B64 secret (see README)"; exit 1; fi
+          echo "$KEYSTORE_B64" | base64 -d > keystore/ownwave-release.jks
+      - name: Build release APK
+        env:
+          OWNWAVE_STORE_PASSWORD: ${{ secrets.OWNWAVE_KEY_PASSWORD }}
+          OWNWAVE_KEY_PASSWORD: ${{ secrets.OWNWAVE_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/app-release.apk "OwnWave-${GITHUB_REF_NAME}.apk"
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: OwnWave-*.apk
+          generate_release_notes: true

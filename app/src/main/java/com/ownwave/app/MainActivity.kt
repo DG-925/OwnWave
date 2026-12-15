@@ -1,0 +1,339 @@
+package com.ownwave.app
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.ownwave.app.ui.components.LocalNavigator
+import com.ownwave.app.ui.components.MiniPlayer
+import com.ownwave.app.ui.components.Navigator
+import com.ownwave.app.ui.screens.AlbumScreen
+import com.ownwave.app.ui.screens.ArtistScreen
+import com.ownwave.app.ui.screens.HomeScreen
+import com.ownwave.app.ui.screens.LibraryScreen
+import com.ownwave.app.ui.screens.LikedScreen
+import com.ownwave.app.ui.screens.NowPlayingScreen
+import com.ownwave.app.ui.screens.SearchScreen
+import com.ownwave.app.ui.screens.SettingsScreen
+import com.ownwave.app.ui.theme.OwnWaveTheme
+import com.ownwave.app.ui.theme.Wave
+import com.ownwave.app.update.UpdateState
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+
+    private val audioPermission =
+        if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+        else Manifest.permission.READ_EXTERNAL_STORAGE
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        val app = application as OwnWaveApp
+
+        setContent {
+            OwnWaveTheme {
+                var granted by remember { mutableStateOf(hasPermission()) }
+                val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+                    granted = hasPermission()
+                }
+                LaunchedEffect(granted) {
+                    if (granted) {
+                        app.music.start()
+                        app.player.connect()
+                    }
+                }
+                LaunchedEffect(Unit) { app.updates.checkIfDue() }
+
+                Box(Modifier.fillMaxSize().background(Wave.Background)) {
+                    if (granted) OwnWaveRoot()
+                    else PermissionScreen {
+                        val perms = buildList {
+                            add(audioPermission)
+                            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                        launcher.launch(perms.toTypedArray())
+                    }
+                    UpdateDialog()
+                }
+            }
+        }
+    }
+
+    private fun hasPermission() =
+        ContextCompat.checkSelfPermission(this, audioPermission) == PackageManager.PERMISSION_GRANTED
+}
+
+internal object Routes {
+    const val HOME = "home"
+    const val SEARCH = "search"
+    const val LIBRARY = "library"
+    const val SETTINGS = "settings"
+    const val LIKED = "liked"
+    const val ALBUM = "album/{id}"
+    const val ARTIST = "artist/{name}"
+}
+
+@Composable
+internal fun OwnWaveRoot(startRoute: String = Routes.HOME, startNowPlaying: Boolean = false) {
+    val app = OwnWaveApp.instance
+    val nav = rememberNavController()
+    var nowPlayingOpen by rememberSaveable { mutableStateOf(startNowPlaying) }
+    val state by app.player.state.collectAsState()
+    val library by app.music.library.collectAsState()
+    val current = state.currentId?.let { library.songsById[it] }
+
+    // Restore last session's queue once the library is ready.
+    LaunchedEffect(library.loaded) {
+        if (library.loaded) app.player.restore { library.songsById[it] }
+    }
+
+    val navigator = remember(nav) {
+        object : Navigator {
+            override fun openAlbum(id: Long) { nowPlayingOpen = false; nav.navigate("album/$id") { launchSingleTop = true } }
+            override fun openArtist(name: String) { nowPlayingOpen = false; nav.navigate("artist/${android.net.Uri.encode(name)}") { launchSingleTop = true } }
+            override fun openNowPlaying() { nowPlayingOpen = true }
+            override fun openSettings() { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } }
+            override fun openLiked() { nav.navigate(Routes.LIKED) { launchSingleTop = true } }
+            override fun back() { nav.popBackStack() }
+        }
+    }
+
+    CompositionLocalProvider(LocalNavigator provides navigator) {
+        Box(Modifier.fillMaxSize()) {
+            // Space for the mini player + nav bar so lists can scroll under them.
+            val bottomSpace = if (current != null) 150.dp else 86.dp
+            val padding = PaddingValues(bottom = bottomSpace)
+            NavHost(
+                nav, startDestination = startRoute,
+                enterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(260)) { it / 12 } },
+                exitTransition = { fadeOut(tween(180)) },
+                popEnterTransition = { fadeIn(tween(220)) },
+                popExitTransition = { fadeOut(tween(180)) + slideOutHorizontally(tween(260)) { it / 12 } },
+                modifier = Modifier.fillMaxSize()
+            ) {
+                composable(Routes.HOME) { HomeScreen(padding) }
+                composable(Routes.SEARCH) { SearchScreen(padding) }
+                composable(Routes.LIBRARY) { LibraryScreen(padding) }
+                composable(Routes.SETTINGS) { SettingsScreen(padding) }
+                composable(Routes.LIKED) { LikedScreen(padding) }
+                composable(Routes.ALBUM, listOf(navArgument("id") { type = NavType.LongType })) {
+                    AlbumScreen(it.arguments?.getLong("id") ?: -1, padding)
+                }
+                composable(Routes.ARTIST, listOf(navArgument("name") { type = NavType.StringType })) {
+                    ArtistScreen(it.arguments?.getString("name").orEmpty(), padding)
+                }
+            }
+
+            // Bottom: mini player above a translucent nav bar with a fade.
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Wave.Background.copy(alpha = 0.92f), Wave.Background), startY = 0f, endY = 120f))
+            ) {
+                if (current != null) {
+                    Spacer(Modifier.height(8.dp))
+                    MiniPlayer(current)
+                }
+                BottomBar(nav)
+            }
+
+            AnimatedVisibility(
+                visible = nowPlayingOpen && current != null,
+                enter = slideInVertically(tween(320)) { it } + fadeIn(tween(200)),
+                exit = slideOutVertically(tween(280)) { it } + fadeOut(tween(250)),
+            ) {
+                current?.let { NowPlayingScreen(it, onClose = { nowPlayingOpen = false }) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BottomBar(nav: NavHostController) {
+    val entry by nav.currentBackStackEntryAsState()
+    val route = entry?.destination?.route
+    val tabs = listOf(
+        Triple(Routes.HOME, "Home", Icons.Rounded.Home),
+        Triple(Routes.SEARCH, "Search", Icons.Rounded.Search),
+        Triple(Routes.LIBRARY, "Library", Icons.Rounded.LibraryMusic),
+    )
+    NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp, modifier = Modifier.height(80.dp + 0.dp)) {
+        tabs.forEach { (r, label, icon) ->
+            NavigationBarItem(
+                selected = route == r,
+                onClick = {
+                    nav.navigate(r) {
+                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
+                icon = { Icon(icon, label) },
+                label = { Text(label) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = Color.White, selectedTextColor = Color.White,
+                    unselectedIconColor = Wave.TextSecondary, unselectedTextColor = Wave.TextSecondary,
+                    indicatorColor = Wave.Violet.copy(alpha = 0.35f)
+                )
+            )
+        }
+    }
+}
+
+@Composable
+internal fun PermissionScreen(onRequest: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF2A1D5E), Wave.Background)))
+            .navigationBarsPadding()
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+    ) {
+        Icon(Icons.Rounded.GraphicEq, null, tint = Wave.Cyan, modifier = Modifier.size(96.dp))
+        Spacer(Modifier.height(24.dp))
+        Text("Own Wave", style = MaterialTheme.typography.displaySmall)
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "Your music, beautifully. Allow access to the songs on this device to get started.",
+            style = MaterialTheme.typography.bodyLarge, color = Wave.TextSecondary, textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(36.dp))
+        Button(
+            onClick = onRequest,
+            colors = ButtonDefaults.buttonColors(containerColor = Wave.Violet),
+            shape = RoundedCornerShape(50),
+            modifier = Modifier.fillMaxWidth().height(54.dp)
+        ) { Text("Allow access to music", style = MaterialTheme.typography.titleMedium) }
+    }
+}
+
+@Composable
+private fun UpdateDialog() {
+    val app = OwnWaveApp.instance
+    val scope = rememberCoroutineScope()
+    val state by app.updates.state.collectAsState()
+    when (val s = state) {
+        is UpdateState.Available -> AlertDialog(
+            onDismissRequest = { app.updates.dismiss() },
+            containerColor = Wave.Surface,
+            title = { Text("Update available") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text("Own Wave ${s.release.version} is ready (you have ${app.updates.currentVersion}).", color = Wave.TextSecondary)
+                    if (s.release.notes.isNotBlank()) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(s.release.notes, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { scope.launch { app.updates.download(s.release) } }, colors = ButtonDefaults.buttonColors(containerColor = Wave.Violet)) {
+                    Text("Update")
+                }
+            },
+            dismissButton = { TextButton(onClick = { app.updates.skip(s.release) }) { Text("Skip this version") } }
+        )
+        is UpdateState.Downloading -> AlertDialog(
+            onDismissRequest = {},
+            containerColor = Wave.Surface,
+            title = { Text("Downloading ${s.release.version}") },
+            text = {
+                Column {
+                    LinearProgressIndicator(progress = { s.progress }, color = Wave.Cyan, trackColor = Wave.SurfaceHigh, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    Text("${(s.progress * 100).toInt()}%", color = Wave.TextSecondary)
+                }
+            },
+            confirmButton = {}
+        )
+        is UpdateState.ReadyToInstall -> AlertDialog(
+            onDismissRequest = { app.updates.dismiss() },
+            containerColor = Wave.Surface,
+            title = { Text("Ready to install") },
+            text = {
+                Text(
+                    if (app.updates.canInstall()) "Tap Install to update Own Wave."
+                    else "Allow Own Wave to install updates in the next screen, then come back and tap Install.",
+                    color = Wave.TextSecondary
+                )
+            },
+            confirmButton = {
+                Button(onClick = { app.updates.install(s.file) }, colors = ButtonDefaults.buttonColors(containerColor = Wave.Violet)) { Text("Install") }
+            },
+            dismissButton = { TextButton(onClick = { app.updates.dismiss() }) { Text("Later") } }
+        )
+        else -> Unit
+    }
+}
+

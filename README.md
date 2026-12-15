@@ -1,0 +1,48 @@
+# Own Wave
+
+A fast, good-looking offline music player for Android, built with Kotlin, Jetpack Compose and Media3.
+
+| Home | Now playing | Library | Album |
+|---|---|---|---|
+| ![](docs/screenshots/02_home.png) | ![](docs/screenshots/03_now_playing.png) | ![](docs/screenshots/07_library_albums.png) | ![](docs/screenshots/09_album.png) |
+
+## Features
+
+- **Scans the music on your phone** automatically (MediaStore), and picks up new songs as they appear.
+- **Cover art**: uses the art embedded in your files; if a song has none, it finds it online with the free
+  iTunes Search API (and Deezer as a fallback). Lookups are cached, and can be turned off in Settings.
+- Home with quick picks, *On repeat*, *Recently added* and *Your artists*; Search; Library (songs, albums, artists);
+  album and artist pages; **Liked Songs**.
+- Full-screen player whose colors follow the album art; swipe the art to skip, swipe down to close; queue with
+  remove/jump; shuffle and repeat.
+- Background playback with notification and lock-screen controls, headphone-unplug pause, audio focus.
+- Remembers your queue and position between launches.
+- **Updates from GitHub**: on launch (and from Settings → Check for updates) the app checks this repository's
+  latest release, downloads the APK and opens the installer.
+
+## Install
+
+Download the latest `OwnWave-vX.Y.Z.apk` from [Releases](https://github.com/DG-925/OwnWave/releases/latest)
+and open it on your phone (allow "install unknown apps" for your browser/files app when asked). Android 8.0+.
+
+## Releasing a new version
+
+1. Bump `appVersionCode` and `appVersionName` in `app/build.gradle.kts`.
+2. Commit, then tag and push: `git tag v1.0.1 && git push origin v1.0.1`.
+3. The **Release** GitHub Action builds the signed APK and publishes the release. Installed apps will offer the update.
+
+Updates only install over the old app if every release is signed with the same key, which is kept out of
+this public repository. One-time setup for the Action, under *Settings → Secrets and variables → Actions*:
+
+- `OWNWAVE_KEYSTORE_B64`: the key file, base64-encoded (`base64 -w0 ownwave-release.jks`)
+- `OWNWAVE_KEY_PASSWORD`: its password
+
+To build signed releases locally, put `ownwave-release.jks` and `keystore.properties` in `keystore/`
+(both are git-ignored). Without them, release builds fall back to the debug key.
+
+## Building locally
+
+```bash
+./gradlew assembleRelease          # APK at app/build/outputs/apk/release/
+./gradlew recordRoborazziDebug     # regenerates docs/screenshots (rendered on the JVM)
+```

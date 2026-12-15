@@ -1,0 +1,216 @@
+package com.ownwave.app
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color as AColor
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.ownwave.app.data.Album
+import com.ownwave.app.data.ArtKey
+import com.ownwave.app.data.Artist
+import com.ownwave.app.data.Library
+import com.ownwave.app.data.Song
+import com.ownwave.app.playback.PlaybackState
+import com.ownwave.app.ui.components.LocalArtPreview
+import com.ownwave.app.ui.theme.OwnWaveTheme
+import com.ownwave.app.ui.theme.Wave
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import kotlin.math.abs
+import kotlin.math.sin
+
+/**
+ * Renders every main screen with a sample library into docs/screenshots.
+ * Run: ./gradlew recordRoborazziDebug
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w393dp-h852dp-xxhdpi")
+class ScreenshotTest {
+
+    @get:Rule val compose = createComposeRule()
+
+    private val out = "../docs/screenshots"
+
+    @Before
+    fun setUp() {
+        val app = OwnWaveApp.instance
+        app.music.setForPreview(sampleLibrary)
+        val now = sampleLibrary.albums[0].songs[2]
+        app.player.setPreview(
+            PlaybackState(
+                currentId = now.id, isPlaying = true, durationMs = now.durationMs,
+                queue = sampleLibrary.albums[0].songs.map { it.id }, queueIndex = 2, hasNext = true, shuffle = true,
+            ),
+            positionMs = 83_000
+        )
+        listOf(sampleLibrary.songs[0], sampleLibrary.songs[5], now, sampleLibrary.songs[17]).forEach {
+            if (!app.history.isLiked(it.id)) app.history.toggleLike(it.id)
+        }
+        sampleLibrary.albums.reversed().forEach { app.history.recordPlay(it.songs.first().id) }
+        repeat(3) { app.history.recordPlay(sampleLibrary.songs[9].id) }
+    }
+
+    private fun show(content: @androidx.compose.runtime.Composable () -> Unit) {
+        compose.setContent {
+            OwnWaveTheme {
+                CompositionLocalProvider(LocalArtPreview provides ::art) {
+                    Box(Modifier.fillMaxSize().background(Wave.Background)) { content() }
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(1500)
+    }
+
+    private fun shot(name: String) = compose.onRoot().captureRoboImage("$out/$name.png")
+
+    @Test fun a_welcome() { show { PermissionScreen {} }; shot("01_welcome") }
+    @Test fun b_home() { show { OwnWaveRoot() }; shot("02_home") }
+    @Test fun c_nowPlaying() { show { OwnWaveRoot(startNowPlaying = true) }; shot("03_now_playing") }
+    @Test fun d_search() { show { OwnWaveRoot(Routes.SEARCH) }; shot("04_search") }
+    @Test fun e_searchResults() {
+        show { OwnWaveRoot(Routes.SEARCH) }
+        compose.onNode(hasSetTextAction()).performTextInput("night")
+        compose.mainClock.advanceTimeBy(800)
+        shot("05_search_results")
+    }
+    @Test fun f_library() { show { OwnWaveRoot(Routes.LIBRARY) }; shot("06_library_songs") }
+    @Test fun g_libraryAlbums() {
+        show { OwnWaveRoot(Routes.LIBRARY) }
+        compose.onNodeWithText("Albums").performClick()
+        compose.mainClock.advanceTimeBy(800)
+        shot("07_library_albums")
+    }
+    @Test fun h_libraryArtists() {
+        show { OwnWaveRoot(Routes.LIBRARY) }
+        compose.onNodeWithText("Artists").performClick()
+        compose.mainClock.advanceTimeBy(800)
+        shot("08_library_artists")
+    }
+    @Test fun i_album() { show { OwnWaveRoot("album/${sampleLibrary.albums[0].id}") }; shot("09_album") }
+    @Test fun j_artist() { show { OwnWaveRoot("artist/${sampleLibrary.albums[2].artist}") }; shot("10_artist") }
+    @Test fun k_liked() { show { OwnWaveRoot(Routes.LIKED) }; shot("11_liked_songs") }
+    @Test fun l_settings() { show { OwnWaveRoot(Routes.SETTINGS) }; shot("12_settings") }
+
+    // ---------------- sample data ----------------
+
+    companion object {
+        private val albumDefs = listOf(
+            Triple("Midnight Static", "Luma Vale", 270f),
+            Triple("Neon Tides", "The Paper Kites Club", 190f),
+            Triple("Golden Hour Drive", "Sora Lane", 30f),
+            Triple("Velvet Signals", "Noir Atlas", 320f),
+            Triple("Night Garden", "Ivy & The Echoes", 140f),
+            Triple("Low Orbit", "Kairo", 210f),
+            Triple("Summer Glass", "Mira Sol", 45f),
+            Triple("Concrete Bloom", "Static Youth", 0f),
+        )
+        private val titles = listOf(
+            "Afterglow", "Slow Motion", "Paper Moon", "Neon Rain", "Satellites", "Ocean Eyes Tonight",
+            "Run Wild", "Drift", "Lights Out", "Echo Chamber", "Hold On", "Weightless", "Wildfire",
+            "Fading Polaroids", "Night Drive", "City of Glass", "Lost Signal", "Daydream", "Gravity",
+            "Midnight Call", "Blue Hour", "Kaleidoscope", "Silver Lining", "Undertow", "Firefly",
+            "Northern Lights", "Velvet", "Static Hearts", "Horizon", "Golden", "Overdrive", "Tidal",
+        )
+        private val hues = HashMap<Long, Float>()
+
+        val sampleLibrary: Library by lazy {
+            var id = 1L
+            val songs = ArrayList<Song>()
+            albumDefs.forEachIndexed { ai, (album, artist, hue) ->
+                val albumId = 100L + ai
+                hues[albumId] = hue
+                val count = 4 + (ai % 3)
+                repeat(count) { t ->
+                    songs += Song(
+                        id = id, title = titles[(id.toInt() * 7) % titles.size], artist = artist, album = album,
+                        albumId = albumId, durationMs = 150_000L + (id * 37_123L) % 120_000L, track = t + 1,
+                        year = 2019 + ai % 6, dateAdded = 1_700_000_000L + id * 1000,
+                    )
+                    id++
+                }
+            }
+            val albums = songs.groupBy { it.albumId }.map { (aid, l) -> Album(aid, l[0].album, l[0].artist, l[0].year, l) }
+            val artists = songs.groupBy { it.artist }.map { (n, l) ->
+                Artist(n, albums.filter { it.artist == n }, l)
+            }.sortedBy { it.name }
+            Library(songs.sortedBy { it.title }, albums.sortedBy { it.title }, artists, loaded = true)
+        }
+
+        private val cache = HashMap<Long, ImageBitmap>()
+
+        /** Procedural abstract cover art so the screenshots look like a real library. */
+        fun art(key: ArtKey): ImageBitmap? {
+            val hue = hues[key.albumId] ?: return null
+            return cache.getOrPut(key.albumId) { drawCover(hue, (key.albumId % 4).toInt()).asImageBitmap() }
+        }
+
+        private fun hsv(h: Float, s: Float, v: Float) = AColor.HSVToColor(floatArrayOf((h + 360) % 360, s, v))
+
+        private fun drawCover(hue: Float, style: Int): Bitmap {
+            val n = 400
+            val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+            val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            p.shader = LinearGradient(0f, 0f, n.toFloat(), n.toFloat(), hsv(hue, 0.75f, 0.55f), hsv(hue + 50, 0.85f, 0.18f), Shader.TileMode.CLAMP)
+            c.drawRect(0f, 0f, n.toFloat(), n.toFloat(), p)
+            p.shader = null
+            when (style) {
+                0 -> { // sun
+                    p.shader = RadialGradient(n * 0.5f, n * 0.55f, n * 0.32f, hsv(hue + 30, 0.6f, 1f), hsv(hue - 20, 0.9f, 0.85f), Shader.TileMode.CLAMP)
+                    c.drawCircle(n * 0.5f, n * 0.55f, n * 0.3f, p); p.shader = null
+                    p.color = hsv(hue + 50, 0.85f, 0.18f)
+                    for (i in 0 until 6) c.drawRect(0f, n * 0.6f + i * 22f, n.toFloat(), n * 0.6f + i * 22f + 6f + i * 2f, p)
+                }
+                1 -> { // waves
+                    p.style = Paint.Style.STROKE; p.strokeWidth = 7f
+                    for (k in 0 until 9) {
+                        p.color = hsv(hue + k * 12, 0.6f, 0.95f); p.alpha = 90 + k * 18
+                        val path = android.graphics.Path()
+                        for (x in 0..n step 8) {
+                            val y = n * 0.25f + k * 30f + sin(x / 40f + k * 0.7f).toFloat() * 26f
+                            if (x == 0) path.moveTo(x.toFloat(), y) else path.lineTo(x.toFloat(), y)
+                        }
+                        c.drawPath(path, p)
+                    }
+                    p.style = Paint.Style.FILL
+                }
+                2 -> { // circles
+                    for (k in 0 until 5) {
+                        p.color = hsv(hue + k * 25, 0.7f, 0.9f); p.alpha = 150
+                        c.drawCircle(n * (0.25f + 0.13f * k), n * (0.7f - 0.1f * k), n * (0.28f - 0.03f * k), p)
+                    }
+                }
+                else -> { // grid of bars
+                    for (k in 0 until 12) {
+                        p.color = hsv(hue + k * 8, 0.65f, 0.95f)
+                        val h = n * (0.15f + abs(sin(k * 0.9)).toFloat() * 0.55f)
+                        c.drawRoundRect(30f + k * 29f, n - 40f - h, 50f + k * 29f, n - 40f, 10f, 10f, p)
+                    }
+                }
+            }
+            return bmp
+        }
+    }
+}
