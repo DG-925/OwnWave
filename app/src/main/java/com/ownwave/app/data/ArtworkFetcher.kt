@@ -41,6 +41,10 @@ class ArtworkFetcher(
 ) : Fetcher {
 
     override suspend fun fetch(): FetchResult? {
+        key.url?.let { url ->
+            val (fetcher, _) = imageLoader.components.newFetcher(url, options, imageLoader) ?: return null
+            return fetcher.fetch()
+        }
         loadEmbedded()?.let { return it }
         val url = online.lookup(key) ?: return null
         val (fetcher, _) = imageLoader.components.newFetcher(url, options, imageLoader) ?: return null
@@ -74,7 +78,7 @@ class ArtworkFetcher(
 
     class KeyerImpl : Keyer<ArtKey> {
         override fun key(data: ArtKey, options: Options): String =
-            if (data.albumId >= 0) "art:${data.albumId}" else "art:${data.artist}|${data.album}"
+            data.url?.let { "art:$it" } ?: if (data.albumId >= 0) "art:${data.albumId}" else "art:${data.artist}|${data.album}"
     }
 
     companion object {

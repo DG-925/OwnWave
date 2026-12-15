@@ -18,6 +18,14 @@ import androidx.media3.session.MediaSessionService
 import com.ownwave.app.MainActivity
 import com.ownwave.app.OwnWaveApp
 import android.media.AudioManager
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.guava.future
 
 class PlaybackService : MediaSessionService() {
 
@@ -26,7 +34,12 @@ class PlaybackService : MediaSessionService() {
     @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
+        val http = DefaultHttpDataSource.Factory()
+            .setUserAgent("OwnWave/${com.ownwave.app.BuildConfig.VERSION_NAME}")
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(15_000).setReadTimeoutMs(20_000)
         val player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http)))
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -58,16 +71,30 @@ class PlaybackService : MediaSessionService() {
                     controller: MediaSession.ControllerInfo,
                     mediaItems: MutableList<MediaItem>,
                 ): ListenableFuture<MutableList<MediaItem>> {
-                    val resolved = mediaItems.mapNotNull { item ->
-                        val id = item.mediaId.toLongOrNull() ?: return@mapNotNull null
-                        item.buildUpon()
-                            .setUri(ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id))
-                            .build()
-                    }.toMutableList()
-                    return Futures.immediateFuture(resolved)
+                    val app = OwnWaveApp.instance
+                    if (mediaItems.all { (it.mediaId.toLongOrNull() ?: 0) >= 0 }) {
+                        return Futures.immediateFuture(mediaItems.mapNotNull { localItem(it) }.toMutableList())
+                    }
+                    // Online songs: get a fresh stream link (Deezer preview links expire).
+                    return serviceScope.future {
+                        mediaItems.mapNotNull { item ->
+                            val id = item.mediaId.toLongOrNull() ?: return@mapNotNull null
+                            if (id >= 0) return@mapNotNull localItem(item)
+                            val song = app.online.known(id) ?: return@mapNotNull null
+                            val uri = runCatching { app.online.resolveStream(song) }.getOrNull() ?: song.uri
+                            item.buildUpon().setUri(uri).build()
+                        }.toMutableList()
+                    }
                 }
             })
             .build()
+    }
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    private fun localItem(item: MediaItem): MediaItem? {
+        val id = item.mediaId.toLongOrNull() ?: return null
+        return item.buildUpon().setUri(ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)).build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
@@ -82,6 +109,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         OwnWaveApp.instance.effects.release()
+        serviceScope.cancel()
         session?.run {
             player.release()
             release()

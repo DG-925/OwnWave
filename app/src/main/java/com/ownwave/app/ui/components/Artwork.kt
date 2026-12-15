@@ -16,6 +16,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import com.ownwave.app.ui.theme.Wave
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,12 +41,10 @@ import com.ownwave.app.data.ArtKey
 import kotlin.math.absoluteValue
 
 private val placeholderPalettes = listOf(
-    listOf(Color(0xFF3B2A7A), Color(0xFF0E5E6F)),
-    listOf(Color(0xFF6B2150), Color(0xFF2B1F5C)),
-    listOf(Color(0xFF14532D), Color(0xFF134E4A)),
-    listOf(Color(0xFF7C2D12), Color(0xFF581C87)),
-    listOf(Color(0xFF1E3A8A), Color(0xFF312E81)),
-    listOf(Color(0xFF4C1D95), Color(0xFF9D174D)),
+    listOf(Color(0xFF3A3A3A), Color(0xFF141414)),
+    listOf(Color(0xFF2C2C2C), Color(0xFF0E0E0E)),
+    listOf(Color(0xFF464646), Color(0xFF1A1A1A)),
+    listOf(Color(0xFF333333), Color(0xFF101010)),
 )
 
 /**
@@ -53,6 +58,8 @@ fun Artwork(
     shape: Shape,
     sizeHint: Dp = 160.dp,
     icon: ImageVector = Icons.Rounded.MusicNote,
+    colorFilter: ColorFilter? = null,
+    showIcon: Boolean = true,
 ) {
     val ctx = LocalContext.current
     val px = with(LocalDensity.current) { sizeHint.roundToPx() }
@@ -66,7 +73,7 @@ fun Artwork(
             .background(Brush.linearGradient(colors)),
         contentAlignment = Alignment.Center
     ) {
-        if (!loaded && LocalArtPreview.current == null) {
+        if (showIcon && !loaded && LocalArtPreview.current == null) {
             Icon(
                 icon, null,
                 tint = Color.White.copy(alpha = 0.55f),
@@ -75,7 +82,7 @@ fun Artwork(
         }
         val previewArt = art?.let { LocalArtPreview.current?.invoke(it) }
         if (previewArt != null) {
-            Image(previewArt, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            Image(previewArt, null, contentScale = ContentScale.Crop, colorFilter = colorFilter, modifier = Modifier.fillMaxSize())
         } else if (art != null) {
             val request = remember(art, px) {
                 ImageRequest.Builder(ctx).data(art).size(px).build()
@@ -84,6 +91,7 @@ fun Artwork(
                 model = request,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                colorFilter = colorFilter,
                 onSuccess = { loaded = true },
                 modifier = Modifier.fillMaxSize()
             )
@@ -92,6 +100,29 @@ fun Artwork(
 }
 
 val ArtistIcon = Icons.Rounded.Person
+
+/** Full-bleed, blurred and mostly desaturated cover art with a dark fade: the "glass" backdrop. */
+@Composable
+fun ArtBackdrop(art: ArtKey?, modifier: Modifier = Modifier, dim: Float = 0.45f) {
+    val canBlur = android.os.Build.VERSION.SDK_INT >= 31
+    Box(modifier.clipToBounds()) {
+        if (art != null) Artwork(
+            art,
+            Modifier.fillMaxSize().graphicsLayer { scaleX = 1.35f; scaleY = 1.35f }
+                .blur(80.dp, BlurredEdgeTreatment.Rectangle),
+            RectangleShape, sizeHint = 160.dp, colorFilter = Wave.desaturate(0.35f), showIcon = false,
+        )
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to Color.Black.copy(alpha = if (canBlur) dim else 0.82f),
+                    0.65f to Color.Black.copy(alpha = if (canBlur) dim + 0.25f else 0.9f),
+                    1f to Wave.Background,
+                )
+            )
+        )
+    }
+}
 
 /** Screenshot tests provide artwork synchronously through this. */
 val LocalArtPreview = staticCompositionLocalOf<((ArtKey) -> ImageBitmap?)?> { null }

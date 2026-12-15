@@ -45,6 +45,7 @@ object ArtUri {
         .appendQueryParameter("artist", key.artist)
         .appendQueryParameter("album", key.album)
         .appendQueryParameter("title", key.title)
+        .apply { key.url?.let { appendQueryParameter("url", it) } }
         .build()
 
     fun parse(uri: Uri): ArtKey? {
@@ -54,6 +55,7 @@ object ArtUri {
             artist = uri.getQueryParameter("artist").orEmpty(),
             album = uri.getQueryParameter("album").orEmpty(),
             title = uri.getQueryParameter("title").orEmpty(),
+            url = uri.getQueryParameter("url"),
         )
     }
 }

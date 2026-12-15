@@ -76,6 +76,7 @@ import com.ownwave.app.ui.components.PlaylistArt
 import com.ownwave.app.ui.components.SectionHeader
 import com.ownwave.app.ui.components.SongRow
 import com.ownwave.app.ui.theme.Wave
+import com.ownwave.app.ui.theme.glass
 
 private fun plural(n: Int, word: String) = "$n ${if (n == 1) word else word + "s"}"
 
@@ -129,13 +130,13 @@ fun LikedScreen(contentPadding: PaddingValues) {
     val app = OwnWaveApp.instance
     val library by app.music.library.collectAsState()
     val liked by app.history.liked.collectAsState()
-    val songs = remember(library, liked) { liked.mapNotNull { library.songsById[it] } }
+    val songs = remember(library, liked) { liked.mapNotNull { library.songsById[it] ?: app.song(it) } }
     CollectionScreen(
         title = "Liked Songs", subtitle = plural(songs.size, "song"), songs = songs, numbered = false,
-        contentPadding = contentPadding, color = Color(0xFF3B2A8A),
+        contentPadding = contentPadding, color = Color(0xFF2A2A2A),
         headerArt = { m ->
-            Box(m.background(Brush.linearGradient(listOf(Wave.Violet, Wave.Cyan)), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Favorite, null, tint = Color.White, modifier = Modifier.size(84.dp))
+            Box(m.background(Wave.silverGradient, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Favorite, null, tint = Color.Black, modifier = Modifier.size(84.dp))
             }
         },
         artShape = RoundedCornerShape(12.dp),
@@ -149,14 +150,31 @@ fun AllSongsScreen(contentPadding: PaddingValues) {
     CollectionScreen(
         title = "All Songs",
         subtitle = "${plural(library.songs.size, "song")}, ${formatDuration(library.songs.sumOf { it.durationMs })}",
-        songs = library.songs, numbered = false, contentPadding = contentPadding, color = Color(0xFF16405A),
+        songs = library.songs, numbered = false, contentPadding = contentPadding, color = Color(0xFF2A2A2A),
         headerArt = { m ->
-            Box(m.background(Brush.linearGradient(listOf(Wave.Cyan, Color(0xFF2563EB))), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+            Box(m.background(Wave.greyGradient, RoundedCornerShape(12.dp)).glass(RoundedCornerShape(12.dp), 0.02f), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.LibraryMusic, null, tint = Color.White, modifier = Modifier.size(84.dp))
             }
         },
         artShape = RoundedCornerShape(12.dp),
         empty = { EmptyState("No music found", "Songs on your phone will appear here.") }
+    )
+}
+
+@Composable
+fun MixScreen(index: Int, contentPadding: PaddingValues) {
+    val app = OwnWaveApp.instance
+    val library by app.music.library.collectAsState()
+    val counts by app.history.playCounts.collectAsState()
+    val mix = remember(library, counts) { com.ownwave.app.data.Mixes.daily(library, counts).getOrNull(index) }
+    if (mix == null) { MissingScreen(contentPadding); return }
+    val arts = remember(mix) { mix.songs.distinctBy { it.albumId }.map { it.art }.take(4) }
+    CollectionScreen(
+        title = mix.title, subtitle = "${mix.subtitle} • ${plural(mix.songs.size, "song")}",
+        songs = mix.songs, numbered = false, contentPadding = contentPadding,
+        colorArt = mix.songs.firstOrNull()?.art,
+        headerArt = { m -> com.ownwave.app.ui.components.MosaicArt(arts, m, RoundedCornerShape(12.dp), 300.dp) },
+        artShape = RoundedCornerShape(12.dp),
     )
 }
 
@@ -167,9 +185,9 @@ fun FolderScreen(path: String, contentPadding: PaddingValues) {
     CollectionScreen(
         title = path.substringAfterLast('/'),
         subtitle = "$path • ${plural(songs.size, "song")}",
-        songs = songs, numbered = false, contentPadding = contentPadding, color = Color(0xFF3A3320),
+        songs = songs, numbered = false, contentPadding = contentPadding, color = Color(0xFF2A2A2A),
         headerArt = { m ->
-            Box(m.background(Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFFB45309))), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+            Box(m.background(Wave.greyGradient, RoundedCornerShape(12.dp)).glass(RoundedCornerShape(12.dp), 0.02f), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Folder, null, tint = Color.White, modifier = Modifier.size(84.dp))
             }
         },
@@ -185,7 +203,7 @@ fun PlaylistScreen(id: Long, contentPadding: PaddingValues) {
     val playlists by app.playlists.playlists.collectAsState()
     val playlist = playlists.firstOrNull { it.id == id }
     if (playlist == null) { MissingScreen(contentPadding); return }
-    val songs = remember(library, playlist.songIds) { playlist.songIds.mapNotNull { library.songsById[it] } }
+    val songs = remember(library, playlist.songIds) { playlist.songIds.mapNotNull { library.songsById[it] ?: app.song(it) } }
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
 
@@ -272,9 +290,11 @@ private fun CollectionScreen(
     Box(Modifier.fillMaxSize()) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = contentPadding) {
             item(key = "header") {
+                Box {
+                if (colorArt != null) com.ownwave.app.ui.components.ArtBackdrop(colorArt, Modifier.matchParentSize(), dim = 0.4f)
+                else Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(bg, Wave.Background))))
                 Column(
                     Modifier.fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(bg, Wave.Background)))
                         .statusBarsPadding()
                         .padding(top = 48.dp, bottom = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -309,6 +329,7 @@ private fun CollectionScreen(
                             Spacer(Modifier.size(48.dp))
                         }
                     }
+                }
                 }
             }
             if (songs.isEmpty()) {

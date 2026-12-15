@@ -70,12 +70,12 @@ jobs:
           make_latest: true
           body: |
             ## What's new
-            - **Import from Spotify**: paste a playlist or album link and Own Wave rebuilds it from the songs on your phone, listing any you're missing (you can also paste a plain song list)
-            - **All Songs**: one place with every song on your phone, on Home and in your Library
-            - **Multi-select**: long-press songs to play, queue, like or add many at once to a playlist
-            - **Folders** tab to browse music by folder
-            - **Equalizer** with presets, 5-band control and bass boost (Settings → Equalizer)
-            - Also included: playlists, synced lyrics, sleep timer, library sorting
+            - **New black & white glass design**: frosted-glass panels, a blurred player background, a new icon
+            - **Online tab**:
+              - **Top charts**: today's famous songs (30-second previews from Deezer), with a link to the full song on Spotify or YouTube Music
+              - **Free full songs**: complete tracks from independent artists on Audius, with search and genres; some can be downloaded to your phone
+            - **Better Home**: a Continue listening card, daily **Made for you** mixes, Top charts, Free music to discover, and Rediscover
+            - Broken or offline streams now skip to the next song instead of stopping
 
             **Install:** download the APK below and open it on your phone (Android 8.0+).
             If you already have Own Wave, it will offer this update itself.

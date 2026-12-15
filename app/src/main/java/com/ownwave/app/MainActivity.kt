@@ -83,6 +83,17 @@ import com.ownwave.app.ui.screens.LibraryScreen
 import com.ownwave.app.ui.screens.LikedScreen
 import com.ownwave.app.ui.screens.NowPlayingScreen
 import com.ownwave.app.ui.screens.PlaylistScreen
+import com.ownwave.app.ui.screens.OnlineScreen
+import com.ownwave.app.ui.screens.OnlineSource
+import com.ownwave.app.ui.screens.MixScreen
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.haze
+import dev.chrisbanes.haze.hazeChild
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.material.icons.rounded.Public
 import com.ownwave.app.ui.screens.AllSongsScreen
 import com.ownwave.app.ui.screens.FolderScreen
 import com.ownwave.app.ui.screens.ImportScreen
@@ -158,6 +169,8 @@ internal object Routes {
     const val FOLDER = "folder/{path}"
     const val IMPORT = "import"
     const val EQUALIZER = "equalizer"
+    const val ONLINE = "online?src={src}"
+    const val MIX = "mix/{i}"
 }
 
 @Composable
@@ -173,9 +186,10 @@ internal fun OwnWaveRoot(
     var nowPlayingOpen by rememberSaveable { mutableStateOf(startNowPlaying) }
     val state by app.player.state.collectAsState()
     val library by app.music.library.collectAsState()
-    val current = state.currentId?.let { library.songsById[it] }
+    val current = state.currentId?.let { library.songsById[it] ?: app.song(it) }
     var addToPlaylist by remember { mutableStateOf<List<Long>?>(null) }
     val selection = remember { SongSelection().apply { ids.addAll(initialSelection) } }
+    val hazeState = remember { HazeState() }
     // Leaving a screen ends multi-select.
     val backStack by nav.currentBackStackEntryAsState()
     val lastScreen = remember { arrayOfNulls<String>(1) }
@@ -188,7 +202,7 @@ internal fun OwnWaveRoot(
 
     // Restore last session's queue once the library is ready.
     LaunchedEffect(library.loaded) {
-        if (library.loaded) app.player.restore { library.songsById[it] }
+        if (library.loaded) app.player.restore { library.songsById[it] ?: app.song(it) }
     }
 
     val navigator = remember(nav) {
@@ -202,6 +216,14 @@ internal fun OwnWaveRoot(
             override fun openAllSongs() { nowPlayingOpen = false; nav.navigate(Routes.ALL) { launchSingleTop = true } }
             override fun openFolder(path: String) { nav.navigate("folder/${android.net.Uri.encode(path)}") { launchSingleTop = true } }
             override fun openImport() { nowPlayingOpen = false; nav.navigate(Routes.IMPORT) { launchSingleTop = true } }
+            override fun openOnline(free: Boolean) {
+                nowPlayingOpen = false
+                nav.navigate("online?src=${if (free) "free" else "charts"}") {
+                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true
+                }
+            }
+            override fun openMix(index: Int) { nav.navigate("mix/$index") { launchSingleTop = true } }
             override fun openEqualizer() { nowPlayingOpen = false; nav.navigate(Routes.EQUALIZER) { launchSingleTop = true } }
             override fun addToPlaylist(songIds: List<Long>) { if (songIds.isNotEmpty()) addToPlaylist = songIds }
             override fun back() { nav.popBackStack() }
@@ -215,11 +237,11 @@ internal fun OwnWaveRoot(
             val padding = PaddingValues(bottom = bottomSpace)
             NavHost(
                 nav, startDestination = startRoute,
+                modifier = Modifier.fillMaxSize().haze(hazeState),
                 enterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(260)) { it / 12 } },
                 exitTransition = { fadeOut(tween(180)) },
                 popEnterTransition = { fadeIn(tween(220)) },
                 popExitTransition = { fadeOut(tween(180)) + slideOutHorizontally(tween(260)) { it / 12 } },
-                modifier = Modifier.fillMaxSize()
             ) {
                 composable(Routes.HOME) { HomeScreen(padding) }
                 composable(Routes.SEARCH) { SearchScreen(padding) }
@@ -230,6 +252,12 @@ internal fun OwnWaveRoot(
                     AlbumScreen(it.arguments?.getLong("id") ?: -1, padding)
                 }
                 composable(Routes.ALL) { AllSongsScreen(padding) }
+                composable(Routes.ONLINE, listOf(navArgument("src") { type = NavType.StringType; defaultValue = "charts" })) {
+                    OnlineScreen(padding, if (it.arguments?.getString("src") == "free") OnlineSource.Free else OnlineSource.Charts)
+                }
+                composable(Routes.MIX, listOf(navArgument("i") { type = NavType.IntType })) {
+                    MixScreen(it.arguments?.getInt("i") ?: 0, padding)
+                }
                 composable(Routes.IMPORT) { ImportScreen(padding, initialImport) }
                 composable(Routes.EQUALIZER) { EqualizerScreen(padding) }
                 composable(Routes.FOLDER, listOf(navArgument("path") { type = NavType.StringType })) {
@@ -246,7 +274,16 @@ internal fun OwnWaveRoot(
             // Bottom: mini player above a translucent nav bar with a fade.
             Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Wave.Background.copy(alpha = 0.92f), Wave.Background), startY = 0f, endY = 120f))
+                    .hazeChild(
+                        hazeState,
+                        style = HazeStyle(
+                            backgroundColor = Wave.Background,
+                            tint = HazeTint(Color.Black.copy(alpha = 0.55f)),
+                            blurRadius = 28.dp,
+                            noiseFactor = 0.06f,
+                        )
+                    )
+                    .border(0.7.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.14f), Color.Transparent)), RectangleShape)
             ) {
                 if (selection.active) {
                     Spacer(Modifier.height(8.dp))
@@ -278,14 +315,15 @@ private fun BottomBar(nav: NavHostController) {
     val tabs = listOf(
         Triple(Routes.HOME, "Home", Icons.Rounded.Home),
         Triple(Routes.SEARCH, "Search", Icons.Rounded.Search),
+        Triple(Routes.ONLINE, "Online", Icons.Rounded.Public),
         Triple(Routes.LIBRARY, "Library", Icons.Rounded.LibraryMusic),
     )
     NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp, modifier = Modifier.height(80.dp + 0.dp)) {
         tabs.forEach { (r, label, icon) ->
             NavigationBarItem(
-                selected = route == r,
+                selected = route == r || (r == Routes.ONLINE && route?.startsWith("online") == true),
                 onClick = {
-                    nav.navigate(r) {
+                    nav.navigate(if (r == Routes.ONLINE) "online" else r) {
                         popUpTo(nav.graph.findStartDestination().id) { saveState = true }
                         launchSingleTop = true
                         restoreState = true
@@ -296,7 +334,7 @@ private fun BottomBar(nav: NavHostController) {
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = Color.White, selectedTextColor = Color.White,
                     unselectedIconColor = Wave.TextSecondary, unselectedTextColor = Wave.TextSecondary,
-                    indicatorColor = Wave.Violet.copy(alpha = 0.35f)
+                    indicatorColor = Color.White.copy(alpha = 0.16f)
                 )
             )
         }
@@ -307,7 +345,7 @@ private fun BottomBar(nav: NavHostController) {
 internal fun PermissionScreen(onRequest: () -> Unit) {
     Column(
         Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF2A1D5E), Wave.Background)))
+            .background(Brush.verticalGradient(listOf(Color(0xFF222222), Wave.Background)))
             .navigationBarsPadding()
             .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -324,7 +362,7 @@ internal fun PermissionScreen(onRequest: () -> Unit) {
         Spacer(Modifier.height(36.dp))
         Button(
             onClick = onRequest,
-            colors = ButtonDefaults.buttonColors(containerColor = Wave.Violet),
+            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
             shape = RoundedCornerShape(50),
             modifier = Modifier.fillMaxWidth().height(54.dp)
         ) { Text("Allow access to music", style = MaterialTheme.typography.titleMedium) }
@@ -351,7 +389,7 @@ private fun UpdateDialog() {
                 }
             },
             confirmButton = {
-                Button(onClick = { scope.launch { app.updates.download(s.release) } }, colors = ButtonDefaults.buttonColors(containerColor = Wave.Violet)) {
+                Button(onClick = { scope.launch { app.updates.download(s.release) } }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
                     Text("Update")
                 }
             },
@@ -382,7 +420,7 @@ private fun UpdateDialog() {
                 )
             },
             confirmButton = {
-                Button(onClick = { app.updates.install(s.file) }, colors = ButtonDefaults.buttonColors(containerColor = Wave.Violet)) { Text("Install") }
+                Button(onClick = { app.updates.install(s.file) }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) { Text("Install") }
             },
             dismissButton = { TextButton(onClick = { app.updates.dismiss() }) { Text("Later") } }
         )

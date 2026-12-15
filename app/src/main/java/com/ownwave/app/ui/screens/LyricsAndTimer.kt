@@ -68,6 +68,7 @@ import com.ownwave.app.data.Song
 import com.ownwave.app.playback.SleepTimer
 import com.ownwave.app.ui.components.rememberPlaybackPosition
 import com.ownwave.app.ui.theme.Wave
+import com.ownwave.app.ui.theme.glass
 import kotlinx.coroutines.delay
 
 /** null while loading / offline. Screenshot tests can inject lyrics through [LocalLyricsPreview]. */
@@ -107,11 +108,11 @@ fun LyricsPill(song: Song, isPlaying: Boolean, modifier: Modifier, onClick: () -
     }
     val enabled = lyrics is Lyrics.Synced || lyrics is Lyrics.Plain
     Row(
-        modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.10f))
+        modifier.glass(RoundedCornerShape(50), 0.10f)
             .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Rounded.Lyrics, null, modifier = Modifier.size(18.dp), tint = if (enabled) Wave.Cyan else Wave.TextSecondary)
+        Icon(Icons.Rounded.Lyrics, null, modifier = Modifier.size(18.dp), tint = if (enabled) Color.White else Wave.TextSecondary)
         Spacer(Modifier.width(8.dp))
         Text(
             line, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
@@ -126,11 +127,8 @@ fun LyricsView(song: Song, isPlaying: Boolean, color: Color, onClose: () -> Unit
     val app = OwnWaveApp.instance
     val lyrics = rememberLyrics(song)
     BackHandler(onBack = onClose)
-    Box(
-        Modifier.fillMaxSize()
-            .background(Wave.Background)
-            .background(Brush.verticalGradient(listOf(lerp(color, Color.Black, 0.15f), lerp(color, Wave.Background, 0.7f))))
-    ) {
+    Box(Modifier.fillMaxSize().background(Wave.Background)) {
+        com.ownwave.app.ui.components.ArtBackdrop(song.art, Modifier.matchParentSize(), dim = 0.6f)
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, "Close", modifier = Modifier.size(32.dp)) }
@@ -218,7 +216,7 @@ fun SleepTimerButton(onClick: () -> Unit) {
         Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onClick).padding(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Rounded.Bedtime, "Sleep timer", tint = if (timer != null) Wave.Cyan else Wave.TextPrimary)
+        Icon(Icons.Rounded.Bedtime, "Sleep timer", tint = if (timer != null) Color.White else Color.White.copy(alpha = 0.55f))
         remaining?.let {
             Spacer(Modifier.width(4.dp))
             Text(it, style = MaterialTheme.typography.labelMedium, color = Wave.Cyan)

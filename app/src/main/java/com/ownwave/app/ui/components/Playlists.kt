@@ -62,9 +62,14 @@ import com.ownwave.app.ui.theme.Wave
 @Composable
 fun PlaylistArt(playlist: Playlist, library: Library, modifier: Modifier, shape: Shape, sizeHint: Dp) {
     val arts = remember(playlist.songIds, library) {
-        playlist.songIds.asSequence().mapNotNull { library.songsById[it] }
-            .distinctBy { it.albumId }.map { it.art }.take(4).toList()
+        playlist.songIds.asSequence().mapNotNull { library.songsById[it] ?: OwnWaveApp.instance.song(it) }
+            .distinctBy { it.art.url ?: it.albumId.toString() }.map { it.art }.take(4).toList()
     }
+    MosaicArt(arts, modifier, shape, sizeHint)
+}
+
+@Composable
+fun MosaicArt(arts: List<com.ownwave.app.data.ArtKey>, modifier: Modifier, shape: Shape, sizeHint: Dp) {
     when {
         arts.size >= 4 -> Column(modifier.clip(shape)) {
             for (r in 0 until 2) Row(Modifier.weight(1f)) {
@@ -73,7 +78,7 @@ fun PlaylistArt(playlist: Playlist, library: Library, modifier: Modifier, shape:
         }
         arts.isNotEmpty() -> Artwork(arts[0], modifier, shape, sizeHint = sizeHint)
         else -> Box(
-            modifier.clip(shape).background(Brush.linearGradient(listOf(Color(0xFF2E2A4F), Color(0xFF1A2B3A)))),
+            modifier.clip(shape).background(Wave.greyGradient),
             contentAlignment = Alignment.Center
         ) {
             Icon(Icons.AutoMirrored.Rounded.QueueMusic, null, tint = Wave.TextSecondary, modifier = Modifier.size(sizeHint * 0.36f))
@@ -107,7 +112,7 @@ fun AddToPlaylistSheet(songIds: List<Long>, onDismiss: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)).background(Wave.brush), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Add, null, tint = Color.White)
+                        Icon(Icons.Rounded.Add, null, tint = Color.Black)
                     }
                     Spacer(Modifier.width(14.dp))
                     Text("New playlist", style = MaterialTheme.typography.titleMedium)
@@ -156,14 +161,14 @@ fun NameDialog(title: String, initial: String, confirm: String, onDismiss: () ->
         text = {
             OutlinedTextField(
                 value = value, onValueChange = { value = it }, singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Wave.Violet, cursorColor = Wave.Violet),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color.White, cursorColor = Color.White),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus)
             )
         },
         confirmButton = {
             Button(
                 onClick = { onConfirm(value.text) }, enabled = value.text.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = Wave.Violet)
+                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
             ) { Text(confirm) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }

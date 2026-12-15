@@ -116,7 +116,7 @@ fun SearchScreen(contentPadding: PaddingValues) {
                         BasicTextField(
                             value = query, onValueChange = { query = it }, singleLine = true,
                             textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.Black, fontWeight = FontWeight.Medium),
-                            cursorBrush = SolidColor(Wave.Violet),
+                            cursorBrush = SolidColor(Color.Black),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -171,8 +171,8 @@ fun SearchScreen(contentPadding: PaddingValues) {
 private fun BrowseGrid(albums: List<Album>) {
     val nav = LocalNavigator.current
     val gradients = listOf(
-        listOf(Color(0xFF8B6CFF), Color(0xFF4C1D95)), listOf(Color(0xFF22D3EE), Color(0xFF0E7490)),
-        listOf(Color(0xFFF472B6), Color(0xFF9D174D)), listOf(Color(0xFF34D399), Color(0xFF065F46)),
+        listOf(Color(0xFF3C3C3C), Color(0xFF151515)), listOf(Color(0xFF2A2A2A), Color(0xFF0C0C0C)),
+        listOf(Color(0xFF333333), Color(0xFF111111)), listOf(Color(0xFF454545), Color(0xFF181818)),
     )
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         albums.chunked(2).forEachIndexed { row, pair ->
@@ -260,13 +260,13 @@ fun LibraryScreen(contentPadding: PaddingValues) {
             LibTab.Playlists -> LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
                 item {
                     LibraryEntry(
-                        art = { m -> Box(m.background(Wave.brush), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Favorite, null, tint = Color.White) } },
+                        art = { m -> Box(m.background(Wave.brush), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Favorite, null, tint = Color.Black) } },
                         title = "Liked Songs", subtitle = "Playlist • ${liked.size} songs", onClick = { nav.openLiked() }
                     )
                 }
                 item {
                     LibraryEntry(
-                        art = { m -> Box(m.background(Brush.linearGradient(listOf(Wave.Cyan, Color(0xFF2563EB)))), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.LibraryMusic, null, tint = Color.White) } },
+                        art = { m -> Box(m.background(Wave.greyGradient), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.LibraryMusic, null, tint = Color.White) } },
                         title = "All Songs", subtitle = "Everything on your phone • ${library.songs.size} songs", onClick = { nav.openAllSongs() }
                     )
                 }
@@ -284,7 +284,7 @@ fun LibraryScreen(contentPadding: PaddingValues) {
                 }
                 item {
                     LibraryEntry(
-                        art = { m -> Box(m.background(Color(0xFF1ED760)), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Link, null, tint = Color.Black) } },
+                        art = { m -> Box(m.background(Wave.greyGradient), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Link, null, tint = Color.White) } },
                         title = "Import from Spotify", subtitle = "Rebuild a playlist from songs on your phone", onClick = { nav.openImport() }
                     )
                 }
@@ -325,7 +325,7 @@ fun LibraryScreen(contentPadding: PaddingValues) {
             LibTab.Folders -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = contentPadding.calculateBottomPadding())) {
                 items(library.folders.entries.toList(), key = { it.key }) { (path, list) ->
                     LibraryEntry(
-                        art = { m -> Box(m.background(Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFFB45309)))), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Folder, null, tint = Color.White) } },
+                        art = { m -> Box(m.background(Wave.greyGradient), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Folder, null, tint = Color.White) } },
                         title = path.substringAfterLast('/'), subtitle = "$path • ${list.size} songs", onClick = { nav.openFolder(path) }
                     )
                 }
@@ -346,7 +346,7 @@ fun LibraryScreen(contentPadding: PaddingValues) {
 @Composable
 private fun chipColors() = FilterChipDefaults.filterChipColors(
     containerColor = Wave.SurfaceHigh, labelColor = Wave.TextPrimary,
-    selectedContainerColor = Wave.Violet, selectedLabelColor = Color.White
+    selectedContainerColor = Color.White, selectedLabelColor = Color.Black
 )
 
 @Composable

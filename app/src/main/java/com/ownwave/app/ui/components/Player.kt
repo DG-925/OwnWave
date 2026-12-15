@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.ownwave.app.OwnWaveApp
 import com.ownwave.app.data.Song
 import com.ownwave.app.ui.theme.Wave
+import com.ownwave.app.ui.theme.glass
 import kotlinx.coroutines.delay
 
 /** Polls the player position only while something that shows it is on screen. */
@@ -78,8 +79,7 @@ fun MiniPlayer(song: Song, modifier: Modifier = Modifier) {
         modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(Wave.SurfaceHigh)
+            .glass(RoundedCornerShape(14.dp), 0.10f)
             .clickable { nav.openNowPlaying() }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
@@ -115,7 +115,7 @@ fun MiniPlayer(song: Song, modifier: Modifier = Modifier) {
             IconButton(onClick = { app.history.toggleLike(song.id) }) {
                 Icon(
                     if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Like",
-                    tint = if (isLiked) Wave.Cyan else Wave.TextPrimary
+                    tint = Color.White
                 )
             }
             IconButton(onClick = { app.player.togglePlay() }) {

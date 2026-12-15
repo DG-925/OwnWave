@@ -1,4 +1,4 @@
 <resources>
-    <color name="ow_background">#0A0A0F</color>
-    <color name="ow_icon_bg">#120E24</color>
+    <color name="ow_background">#050505</color>
+    <color name="ow_icon_bg">#000000</color>
 </resources>

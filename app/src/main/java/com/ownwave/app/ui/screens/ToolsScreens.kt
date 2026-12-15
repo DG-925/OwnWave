@@ -88,7 +88,7 @@ private fun ToolHeader(title: String) {
     }
 }
 
-private val SpotifyGreen = Color(0xFF1ED760)
+private val SpotifyGreen = Color.White
 
 /** UI state of the import screen; exposed so screenshot tests can show a finished import. */
 sealed interface ImportUi {
@@ -138,8 +138,8 @@ fun ImportScreen(contentPadding: PaddingValues, initial: ImportUi = ImportUi.Idl
                             label = { Text(label) }, shape = RoundedCornerShape(50), border = null,
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = Wave.SurfaceHigh, labelColor = Wave.TextPrimary,
-                                selectedContainerColor = if (v) SpotifyGreen else Wave.Violet,
-                                selectedLabelColor = if (v) Color.Black else Color.White
+                                selectedContainerColor = Color.White,
+                                selectedLabelColor = Color.Black
                             )
                         )
                     }
@@ -168,7 +168,7 @@ fun ImportScreen(contentPadding: PaddingValues, initial: ImportUi = ImportUi.Idl
                 Spacer(Modifier.height(14.dp))
                 Button(
                     onClick = ::run, enabled = input.isNotBlank() && ui != ImportUi.Loading,
-                    colors = ButtonDefaults.buttonColors(containerColor = Wave.Violet),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
                     shape = RoundedCornerShape(50), modifier = Modifier.fillMaxWidth().height(50.dp)
                 ) {
                     if (ui == ImportUi.Loading) CircularProgressIndicator(Modifier.size(22.dp), color = Color.White, strokeWidth = 2.dp)
@@ -202,7 +202,7 @@ fun ImportScreen(contentPadding: PaddingValues, initial: ImportUi = ImportUi.Idl
                 item {
                     Column(
                         Modifier.padding(20.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xFF1F3B2C), Wave.Surface))).padding(18.dp)
+                            .background(Brush.linearGradient(listOf(Color(0xFF262626), Wave.Surface))).padding(18.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.CheckCircle, null, tint = SpotifyGreen)
@@ -313,7 +313,7 @@ fun EqualizerScreen(contentPadding: PaddingValues) {
                     Text("Equalizer", style = MaterialTheme.typography.titleMedium)
                     Text(if (eq.enabled) "On" else "Off", style = MaterialTheme.typography.bodySmall, color = Wave.TextSecondary)
                 }
-                Switch(eq.enabled, { effects.setEnabled(it) }, colors = SwitchDefaults.colors(checkedTrackColor = Wave.Violet, checkedThumbColor = Color.White, uncheckedTrackColor = Wave.SurfaceHigh))
+                Switch(eq.enabled, { effects.setEnabled(it) }, colors = SwitchDefaults.colors(checkedTrackColor = Color.White, checkedThumbColor = Color.Black, uncheckedTrackColor = Wave.SurfaceHigh))
             }
         }
         item {
@@ -324,7 +324,7 @@ fun EqualizerScreen(contentPadding: PaddingValues) {
                         shape = RoundedCornerShape(50), border = null,
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = Wave.SurfaceHigh, labelColor = Wave.TextPrimary,
-                            selectedContainerColor = Wave.Violet, selectedLabelColor = Color.White
+                            selectedContainerColor = Color.White, selectedLabelColor = Color.Black
                         )
                     )
                 }

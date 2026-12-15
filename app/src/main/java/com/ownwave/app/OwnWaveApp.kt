@@ -10,6 +10,8 @@ import com.ownwave.app.data.LyricsRepository
 import com.ownwave.app.data.MusicRepository
 import com.ownwave.app.data.PlaylistStore
 import com.ownwave.app.data.PlaylistImporter
+import com.ownwave.app.data.OnlineMusic
+import com.ownwave.app.data.Song
 import com.ownwave.app.playback.AudioEffects
 import com.ownwave.app.data.OnlineArtwork
 import com.ownwave.app.playback.PlaybackHistory
@@ -47,6 +49,10 @@ class OwnWaveApp : Application(), ImageLoaderFactory {
     val lyrics by lazy { LyricsRepository(this, http) }
     val importer by lazy { PlaylistImporter(http) }
     val effects by lazy { AudioEffects(this) }
+    val online by lazy { OnlineMusic(this, http, appScope) }
+
+    /** A song from the phone, or one seen online. */
+    fun song(id: Long): Song? = music.library.value.songsById[id] ?: if (id < 0) online.known(id) else null
 
     override fun onCreate() {
         super.onCreate()

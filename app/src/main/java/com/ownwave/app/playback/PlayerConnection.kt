@@ -64,6 +64,10 @@ class PlayerConnection(
                     history.recordPlay(id)
                 }
             }
+            // A stream that fails (offline, removed track) shouldn't stop the whole queue.
+            if (events.contains(Player.EVENT_PLAYER_ERROR) && player.playerError != null && player.hasNextMediaItem()) {
+                player.seekToNextMediaItem(); player.prepare(); player.play()
+            }
             if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) && player.currentMediaItem?.mediaId?.toLongOrNull() != lastRecorded) {
                 lastRecorded = null
             }

@@ -152,13 +152,13 @@ private fun setOnlineArt(enabled: Boolean) {
 
 @Composable
 private fun switchColors() = SwitchDefaults.colors(
-    checkedTrackColor = Wave.Violet, checkedThumbColor = Color.White, uncheckedTrackColor = Wave.SurfaceHigh
+    checkedTrackColor = Color.White, checkedThumbColor = Color.Black, uncheckedTrackColor = Wave.SurfaceHigh
 )
 
 @Composable
 private fun Group(title: String) {
     Text(
-        title.uppercase(), style = MaterialTheme.typography.labelMedium, color = Wave.Violet,
+        title.uppercase(), style = MaterialTheme.typography.labelMedium, color = Wave.TextSecondary,
         modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp)
     )
 }

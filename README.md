@@ -13,6 +13,11 @@ A fast, good-looking offline music player for Android, built with Kotlin, Jetpac
   iTunes Search API (and Deezer as a fallback). Lookups are cached, and can be turned off in Settings.
 - Home with quick picks, *On repeat*, *Recently added* and *Your artists*; Search; Library (songs, albums, artists);
   album and artist pages; **Liked Songs**.
+- **Online tab**: today's famous songs from Deezer's charts (30-second previews, with a link to the full song in
+  Spotify/YouTube Music), and free full songs from independent artists on [Audius](https://audius.co), with search,
+  genres and downloads where the artist allows them.
+- **Daily mixes** ("Made for you") built from what you play most, plus a "Rediscover" row.
+- **Black & white glass design** with frosted panels (real blur on Android 12+).
 - **Import from Spotify**: paste a public playlist/album link (or a plain "Artist - Title" list) and Own Wave builds
   the playlist from songs already on your phone, listing the ones you're missing. It doesn't download music from
   Spotify: that music is copy-protected.

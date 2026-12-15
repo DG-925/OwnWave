@@ -20,6 +20,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import com.ownwave.app.data.OnlineMusic
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -65,6 +72,8 @@ interface Navigator {
     fun openFolder(path: String)
     fun openImport()
     fun openEqualizer()
+    fun openOnline(free: Boolean)
+    fun openMix(index: Int)
     fun openPlaylist(id: Long)
     fun addToPlaylist(songIds: List<Long>)
     fun back()
@@ -88,7 +97,7 @@ fun SongRow(
     Row(
         modifier
             .fillMaxWidth()
-            .background(if (selected) Wave.Violet.copy(alpha = 0.18f) else Color.Transparent)
+            .background(if (selected) Color.White.copy(alpha = 0.10f) else Color.Transparent)
             .combinedClickable(
                 onClick = { if (selection.active) selection.toggle(song.id) else onClick() },
                 onLongClick = { selection.toggle(song.id) },
@@ -113,16 +122,27 @@ fun SongRow(
             }
         }
         Column(Modifier.weight(1f)) {
-            Text(
-                song.title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = if (isCurrent) Wave.Cyan else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1, overflow = TextOverflow.Ellipsis
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isCurrent && showArt) {
+                    Icon(Icons.Rounded.GraphicEq, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(
+                    song.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                    color = if (isCurrent) Color.White else Color(0xFFE2E2E2),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+            }
             Spacer(Modifier.height(2.dp))
             Text(
-                if (showArt) "${song.artist} • ${formatDuration(song.durationMs)}" else song.artist,
+                when {
+                    !showArt -> song.artist
+                    song.isPreview -> "${song.artist} • Preview"
+                    song.downloadable -> "${song.artist} • ${formatDuration(song.durationMs)} • Free download"
+                    else -> "${song.artist} • ${formatDuration(song.durationMs)}"
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = Wave.TextSecondary,
                 maxLines = 1, overflow = TextOverflow.Ellipsis
@@ -138,6 +158,8 @@ fun SongMenuButton(song: Song, tint: Color = Wave.TextSecondary, playlistId: Lon
     val nav = LocalNavigator.current
     var open by remember { mutableStateOf(false) }
     val liked by app.history.liked.collectAsState()
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     Box {
         IconButton(onClick = { open = true }) {
             Icon(Icons.Rounded.MoreVert, "More", tint = tint)
@@ -160,10 +182,38 @@ fun SongMenuButton(song: Song, tint: Color = Wave.TextSecondary, playlistId: Lon
             }
             MenuItem("Play next", Icons.AutoMirrored.Rounded.QueueMusic) { app.player.playNext(song); open = false }
             MenuItem("Add to queue", Icons.AutoMirrored.Rounded.PlaylistAdd) { app.player.addToQueue(song); open = false }
-            MenuItem("Go to album", Icons.Rounded.Album) { open = false; nav.openAlbum(song.albumId) }
-            MenuItem("Go to artist", Icons.Rounded.Person) { open = false; nav.openArtist(song.artist) }
+            if (!song.isOnline) {
+                MenuItem("Go to album", Icons.Rounded.Album) { open = false; nav.openAlbum(song.albumId) }
+                MenuItem("Go to artist", Icons.Rounded.Person) { open = false; nav.openArtist(song.artist) }
+            }
+            if (song.downloadable) {
+                MenuItem("Download to phone", Icons.Rounded.Download) {
+                    open = false
+                    Toast.makeText(ctx, "Downloading ${song.title}…", Toast.LENGTH_SHORT).show()
+                    scope.launch {
+                        val r = app.online.download(song)
+                        Toast.makeText(
+                            ctx,
+                            if (r.isSuccess) "Saved to Music/Own Wave" else "Download failed: ${r.exceptionOrNull()?.message}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+            if (song.isPreview) {
+                MenuItem("Full song on Spotify", Icons.AutoMirrored.Rounded.OpenInNew) {
+                    open = false; openUrl(ctx, OnlineMusic.spotifySearch(song))
+                }
+                MenuItem("Full song on YouTube Music", Icons.AutoMirrored.Rounded.OpenInNew) {
+                    open = false; openUrl(ctx, OnlineMusic.youtubeMusicSearch(song))
+                }
+            }
         }
     }
+}
+
+fun openUrl(ctx: android.content.Context, url: String) {
+    runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
 }
 
 @Composable
@@ -192,11 +242,11 @@ fun GradientPlayButton(onClick: () -> Unit, size: Dp = 56.dp, icon: ImageVector)
     Box(
         Modifier
             .size(size)
-            .background(Wave.brush, CircleShape)
+            .background(Color.White, CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.size(size * 0.5f))
+        Icon(icon, null, tint = Color.Black, modifier = Modifier.size(size * 0.5f))
     }
 }
 

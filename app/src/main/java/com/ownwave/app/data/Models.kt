@@ -17,9 +17,19 @@ data class Song(
     val year: Int,
     val dateAdded: Long,
     val folder: String = "",
+    /** Online songs: "audius:<id>" or "deezer:<id>". Null for songs on the phone. */
+    val remoteId: String? = null,
+    val artUrl: String? = null,
+    /** Direct audio URL when known (Deezer previews; refreshed when it expires). */
+    val streamUrl: String? = null,
+    /** True for 30-second previews (Deezer charts). */
+    val isPreview: Boolean = false,
+    val downloadable: Boolean = false,
+    val plays: Long = 0,
 ) {
-    val uri: Uri get() = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
-    val art: ArtKey get() = ArtKey(albumId, artist, album, title)
+    val isOnline: Boolean get() = remoteId != null
+    val uri: Uri get() = OnlineMusic.streamUri(this) ?: ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
+    val art: ArtKey get() = ArtKey(albumId, artist, album, title, artUrl)
 }
 
 @Immutable
@@ -50,6 +60,8 @@ data class ArtKey(
     val artist: String,
     val album: String,
     val title: String,
+    /** Direct image URL (online songs). */
+    val url: String? = null,
 )
 
 @Immutable

@@ -92,6 +92,10 @@ import com.ownwave.app.data.ArtKey
 import com.ownwave.app.data.Song
 import com.ownwave.app.data.formatDuration
 import com.ownwave.app.ui.components.Artwork
+import com.ownwave.app.ui.components.ArtBackdrop
+import com.ownwave.app.ui.theme.glass
+import com.ownwave.app.data.OnlineMusic
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import com.ownwave.app.ui.components.LocalArtPreview
 import androidx.compose.ui.graphics.asAndroidBitmap
 import com.ownwave.app.ui.components.LocalNavigator
@@ -102,16 +106,22 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Keeps just a hint of the cover's hue so the UI stays black & white. */
+private fun mono(c: Color): Color {
+    val l = 0.299f * c.red + 0.587f * c.green + 0.114f * c.blue
+    return lerp(Color(l, l, l), c, 0.18f)
+}
+
 /** Extracts a mood color from the cover art, darkened so white text stays readable. */
 @Composable
-fun rememberArtColor(art: ArtKey?, fallback: Color = Color(0xFF2A2152)): Color {
+fun rememberArtColor(art: ArtKey?, fallback: Color = Color(0xFF2A2A2A)): Color {
     val ctx = LocalContext.current
     val preview = LocalArtPreview.current
     if (preview != null) {
         return remember(art) {
             art?.let(preview)?.asAndroidBitmap()?.let { bmp ->
                 val p = Palette.from(bmp).generate()
-                (p.vibrantSwatch ?: p.dominantSwatch)?.let { lerp(Color(it.rgb), Color.Black, 0.35f) }
+                (p.vibrantSwatch ?: p.dominantSwatch)?.let { mono(lerp(Color(it.rgb), Color.Black, 0.35f)) }
             } ?: fallback
         }
     }
@@ -125,7 +135,7 @@ fun rememberArtColor(art: ArtKey?, fallback: Color = Color(0xFF2A2152)): Color {
         color = if (bmp == null) fallback else withContext(Dispatchers.Default) {
             val p = Palette.from(bmp).maximumColorCount(16).generate()
             val swatch = p.vibrantSwatch ?: p.darkVibrantSwatch ?: p.dominantSwatch ?: p.mutedSwatch
-            swatch?.let { lerp(Color(it.rgb), Color.Black, 0.35f) } ?: fallback
+            swatch?.let { mono(lerp(Color(it.rgb), Color.Black, 0.35f)) } ?: fallback
         }
     }
     return animateColorAsState(color, tween(600), label = "artColor").value
@@ -157,7 +167,6 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean =
             .fillMaxSize()
             .graphicsLayer { translationY = offsetY.value }
             .background(Wave.Background)
-            .background(Brush.verticalGradient(0f to color, 0.75f to Wave.Background))
             .pointerInput(Unit) {
                 detectVerticalDragGestures(
                     onDragEnd = {
@@ -172,6 +181,7 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean =
                 }
             }
     ) {
+        ArtBackdrop(song.art, Modifier.matchParentSize(), dim = 0.35f)
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -180,10 +190,15 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean =
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, "Close", modifier = Modifier.size(32.dp)) }
                 Column(
-                    Modifier.weight(1f).clickable { onClose(); nav.openAlbum(song.albumId) },
+                    Modifier.weight(1f).clickable(enabled = !song.isOnline) { onClose(); nav.openAlbum(song.albumId) },
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("PLAYING FROM ALBUM", style = MaterialTheme.typography.labelSmall, color = Wave.TextPrimary.copy(alpha = 0.7f), letterSpacing = MaterialTheme.typography.labelSmall.letterSpacing * 1.5f)
+                    Text(
+                        when {
+                            song.isPreview -> "PREVIEW FROM TOP CHARTS"
+                            song.isOnline -> "STREAMING FROM AUDIUS"
+                            else -> "PLAYING FROM ALBUM"
+                        }, style = MaterialTheme.typography.labelSmall, color = Wave.TextPrimary.copy(alpha = 0.7f), letterSpacing = MaterialTheme.typography.labelSmall.letterSpacing * 1.5f)
                     Text(song.album, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 SongMenuButton(song, tint = Wave.TextPrimary)
@@ -243,15 +258,16 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean =
                         style = MaterialTheme.typography.titleMedium,
                         color = Wave.TextSecondary,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clickable { onClose(); nav.openArtist(song.artist) }
+                        modifier = Modifier.clickable(enabled = !song.isOnline) { onClose(); nav.openArtist(song.artist) }
                     )
+                    if (song.isPreview) FullSongChip(song)
                 }
                 val isLiked = song.id in liked
                 val heartScale by animateFloatAsState(if (isLiked) 1.15f else 1f, spring(dampingRatio = 0.35f), label = "heart")
                 IconButton(onClick = { app.history.toggleLike(song.id) }) {
                     Icon(
                         if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Like",
-                        tint = if (isLiked) Wave.Cyan else Wave.TextPrimary,
+                        tint = Color.White,
                         modifier = Modifier.size(28.dp).graphicsLayer { scaleX = heartScale; scaleY = heartScale }
                     )
                 }
@@ -268,7 +284,7 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean =
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = { app.player.toggleShuffle() }) {
-                    Icon(Icons.Rounded.Shuffle, "Shuffle", tint = if (state.shuffle) Wave.Cyan else Wave.TextPrimary)
+                    ToggleIcon(Icons.Rounded.Shuffle, "Shuffle", state.shuffle)
                 }
                 IconButton(onClick = { app.player.previous() }, modifier = Modifier.size(56.dp)) {
                     Icon(Icons.Rounded.SkipPrevious, "Previous", modifier = Modifier.size(40.dp))
@@ -288,9 +304,9 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean =
                     Icon(Icons.Rounded.SkipNext, "Next", modifier = Modifier.size(40.dp))
                 }
                 IconButton(onClick = { app.player.cycleRepeat() }) {
-                    Icon(
+                    ToggleIcon(
                         if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat, "Repeat",
-                        tint = if (state.repeatMode != Player.REPEAT_MODE_OFF) Wave.Cyan else Wave.TextPrimary
+                        state.repeatMode != Player.REPEAT_MODE_OFF
                     )
                 }
             }
@@ -331,7 +347,7 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean =
             val listState = rememberLazyListState(initialFirstVisibleItemIndex = state.queueIndex.coerceAtLeast(0))
             LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().height(520.dp)) {
                 itemsIndexed(state.queue, key = { i, id -> "$i-$id" }) { i, id ->
-                    val s = library.songsById[id] ?: return@itemsIndexed
+                    val s = library.songsById[id] ?: app.song(id) ?: return@itemsIndexed
                     val current = i == state.queueIndex
                     Row(
                         Modifier.fillMaxWidth().clickable { app.player.skipToQueueIndex(i) }.padding(start = 20.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
@@ -347,6 +363,42 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean =
                         else IconButton(onClick = { app.player.removeFromQueue(i) }) { Icon(Icons.Rounded.Close, "Remove", tint = Wave.TextSecondary) }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** On = bright with a dot underneath; off = dimmed. Clear without any color. */
+@Composable
+private fun ToggleIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(icon, label, tint = if (on) Color.White else Color.White.copy(alpha = 0.45f))
+        Box(Modifier.padding(top = 3.dp).size(4.dp).background(if (on) Color.White else Color.Transparent, CircleShape))
+    }
+}
+
+/** For 30-second previews: open the full song in a streaming app. */
+@Composable
+fun FullSongChip(song: Song) {
+    val ctx = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    Box(Modifier.padding(top = 8.dp)) {
+        Row(
+            Modifier.glass(RoundedCornerShape(50)).clickable { open = true }.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("30-sec preview · Play full song", style = MaterialTheme.typography.labelMedium)
+            Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, modifier = Modifier.padding(start = 6.dp).size(14.dp))
+        }
+        androidx.compose.material3.DropdownMenu(open, { open = false }, containerColor = Wave.SurfaceHigh, shape = RoundedCornerShape(14.dp)) {
+            listOf("Spotify" to OnlineMusic.spotifySearch(song), "YouTube Music" to OnlineMusic.youtubeMusicSearch(song)).forEach { (name, url) ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text("Open in $name") },
+                    onClick = {
+                        open = false
+                        runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+                    }
+                )
             }
         }
     }

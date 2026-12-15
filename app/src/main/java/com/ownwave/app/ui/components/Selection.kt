@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.ownwave.app.OwnWaveApp
 import com.ownwave.app.data.Song
 import com.ownwave.app.ui.theme.Wave
+import com.ownwave.app.ui.theme.glass
 
 /** Multi-select: long-press a song to start, then tap to add/remove more. */
 @Stable
@@ -56,9 +57,9 @@ fun SelectionBar(selection: SongSelection, modifier: Modifier = Modifier) {
     val app = OwnWaveApp.instance
     val nav = LocalNavigator.current
     val ctx = LocalContext.current
-    val songs = selection.ids.mapNotNull { app.music.library.value.songsById[it] }
+    val songs = selection.ids.mapNotNull { app.song(it) }
     Column(
-        modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(14.dp)).background(Wave.SurfaceHigh)
+        modifier.fillMaxWidth().padding(horizontal = 8.dp).glass(RoundedCornerShape(14.dp), 0.12f)
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { selection.clear() }) { Icon(Icons.Rounded.Close, "Cancel") }
