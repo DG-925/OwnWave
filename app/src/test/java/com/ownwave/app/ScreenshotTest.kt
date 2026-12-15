@@ -28,9 +28,6 @@ import com.ownwave.app.data.Library
 import com.ownwave.app.data.Song
 import com.ownwave.app.playback.PlaybackState
 import com.ownwave.app.ui.components.LocalArtPreview
-import com.ownwave.app.ui.screens.OnlineCache
-import com.ownwave.app.ui.screens.OnlineSource
-import com.ownwave.app.data.OnlineMusic
 import com.ownwave.app.ui.screens.ImportUi
 import com.ownwave.app.playback.EqState
 import com.ownwave.app.data.RemotePlaylist
@@ -84,9 +81,6 @@ class ScreenshotTest {
             app.playlists.create("Focus Flow", sampleLibrary.albums.flatMap { it.songs.take(1) }.map { it.id })
             app.playlists.create("Sunday Morning", sampleLibrary.albums[2].songs.map { it.id })
         }
-        app.online.addForPreview(sampleCharts + sampleFree)
-        OnlineCache.results["${OnlineSource.Charts.name}|0|"] = sampleCharts
-        OnlineCache.results["${OnlineSource.Free.name}||"] = sampleFree
         sampleLibrary.albums.reversed().forEach { app.history.recordPlay(it.songs.first().id) }
         repeat(3) { app.history.recordPlay(sampleLibrary.songs[9].id) }
     }
@@ -174,17 +168,7 @@ class ScreenshotTest {
         )
         show { OwnWaveRoot(Routes.EQUALIZER) }; shot("20_equalizer")
     }
-    @Test fun u_onlineCharts() { show { OwnWaveRoot("online?src=charts") }; shot("21_online_charts") }
-    @Test fun v_onlineFree() { show { OwnWaveRoot("online?src=free") }; shot("22_online_free") }
     @Test fun w_mix() { show { OwnWaveRoot("mix/0") }; shot("23_daily_mix") }
-    @Test fun x_previewPlaying() {
-        val s = sampleCharts[0]
-        OwnWaveApp.instance.player.setPreview(
-            PlaybackState(currentId = s.id, isPlaying = true, durationMs = 30_000, queue = sampleCharts.map { it.id }, queueIndex = 0, hasNext = true),
-            positionMs = 12_000
-        )
-        show { OwnWaveRoot(startNowPlaying = true) }; shot("24_now_playing_preview")
-    }
     @Test fun l_settings() { show { OwnWaveRoot(Routes.SETTINGS) }; shot("12_settings") }
 
     // ---------------- sample data ----------------
@@ -242,21 +226,6 @@ class ScreenshotTest {
                 "Hold on, hold on", "", "Every color fading into one",
             ).mapIndexed { i, s -> LyricLine(60_000L + i * 4_500L, s) }
         )
-
-        private fun online(prefix: String, i: Int, title: String, artist: String, preview: Boolean) = Song(
-            id = OnlineMusic.idFor("$prefix:$i"), title = title, artist = artist, album = if (preview) "Single" else "Electronic",
-            albumId = -1, durationMs = if (preview) 30_000 else 150_000L + i * 13_000, track = 0, year = 0, dateAdded = 0,
-            remoteId = "$prefix:$i", artUrl = "preview:$i:$prefix", isPreview = preview, downloadable = !preview && i % 2 == 0,
-        )
-        val sampleCharts = listOf(
-            "Golden Skies" to "Ava Monroe", "Back to You" to "The Night Arcade", "Fever Dream" to "Kai Rivers",
-            "Paper Hearts" to "Lena Vox", "Supernova" to "Milo & June", "Electric Love" to "DNVR", "Heatwave" to "Sola",
-            "Stay Up" to "Rae Collins", "Pulse" to "Northbound", "Sugar Rush" to "Juno Park",
-        ).mapIndexed { i, (t, a) -> online("deezer", i, t, a, true) }
-        val sampleFree = listOf(
-            "Midnight Circuit" to "pixelwave", "Sunset Tape" to "lofi.kid", "Glass City" to "ORBIT", "Low Tide" to "maren",
-            "Afterhours" to "Neon Youth", "Driftwood" to "elm & ash", "Static Bloom" to "Kova", "Moonrise" to "SOLACE",
-        ).mapIndexed { i, (t, a) -> online("audius", i, t, a, false) }
 
         private val cache = HashMap<Long, ImageBitmap>()
 

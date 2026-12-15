@@ -55,6 +55,7 @@ import com.ownwave.app.BuildConfig
 import com.ownwave.app.OwnWaveApp
 import com.ownwave.app.ui.components.LocalNavigator
 import com.ownwave.app.ui.theme.Wave
+import com.ownwave.app.ui.theme.glass
 import com.ownwave.app.update.UpdateState
 import kotlinx.coroutines.launch
 
@@ -81,10 +82,12 @@ fun SettingsScreen(contentPadding: PaddingValues) {
 
         // App card
         Row(
-            Modifier.padding(16.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Wave.Surface).padding(18.dp),
+            Modifier.padding(16.dp).fillMaxWidth().glass(RoundedCornerShape(26.dp)).padding(18.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(Modifier.size(52.dp).background(Wave.brush, CircleShape))
+            Box(Modifier.size(52.dp).background(Wave.silverGradient, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.GraphicEq, null, tint = Color.Black, modifier = Modifier.size(26.dp))
+            }
             Spacer(Modifier.width(14.dp))
             Column {
                 Text("Own Wave", style = MaterialTheme.typography.titleLarge)

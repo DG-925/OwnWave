@@ -18,7 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.guava.future
 
-/** Lets the notification / lock screen show the same artwork as the app (embedded or online). */
+/** Lets the notification / lock screen show the same artwork as the app . */
 @OptIn(UnstableApi::class)
 class CoilBitmapLoader(private val context: Context) : BitmapLoader {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

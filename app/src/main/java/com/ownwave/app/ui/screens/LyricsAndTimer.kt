@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
@@ -254,5 +255,39 @@ private fun SheetOption(text: String, selected: Boolean, color: Color = Wave.Tex
     ) {
         Text(text, style = MaterialTheme.typography.bodyLarge, color = if (selected) Wave.Cyan else color, modifier = Modifier.weight(1f))
         if (selected) Icon(Icons.Rounded.Check, null, tint = Wave.Cyan)
+    }
+}
+
+/** Glass card at the bottom of the player with the current and next lyric line. */
+@Composable
+fun LyricsCard(song: Song, isPlaying: Boolean, onOpen: () -> Unit, onQueue: () -> Unit) {
+    val lyrics = rememberLyrics(song)
+    val position by rememberPlaybackPosition(isPlaying, song.id, 300)
+    val (now, next) = when (lyrics) {
+        is Lyrics.Synced -> {
+            val i = currentLineIndex(lyrics.lines, position)
+            val cur = lyrics.lines.getOrNull(i)?.text?.ifBlank { "♪" } ?: lyrics.lines.firstOrNull { it.text.isNotBlank() }?.text.orEmpty()
+            cur to lyrics.lines.drop(i + 1).firstOrNull { it.text.isNotBlank() }?.text.orEmpty()
+        }
+        is Lyrics.Plain -> lyrics.text.lineSequence().filter { it.isNotBlank() }.take(2).toList().let { it.getOrElse(0) { "" } to it.getOrElse(1) { "" } }
+        Lyrics.Instrumental -> "Instrumental" to ""
+        Lyrics.NotFound -> "No lyrics for this song" to ""
+        null -> "Looking for lyrics…" to ""
+    }
+    val enabled = lyrics is Lyrics.Synced || lyrics is Lyrics.Plain
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+            .glass(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 20.dp, bottomEnd = 20.dp), 0.08f)
+            .clickable(enabled = enabled, onClick = onOpen)
+            .padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 14.dp)
+    ) {
+        Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp).size(width = 36.dp, height = 4.dp).background(Color.White.copy(alpha = 0.25f), RoundedCornerShape(2.dp)))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Lyrics", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            IconButton(onClick = onQueue) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, "Queue") }
+        }
+        Text(now, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = if (enabled) Color.White else Wave.TextSecondary)
+        if (next.isNotEmpty()) Text(next, style = MaterialTheme.typography.bodyMedium, color = Wave.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

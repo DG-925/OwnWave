@@ -70,12 +70,13 @@ jobs:
           make_latest: true
           body: |
             ## What's new
-            - **New black & white glass design**: frosted-glass panels, a blurred player background, a new icon
-            - **Online tab**:
-              - **Top charts**: today's famous songs (30-second previews from Deezer), with a link to the full song on Spotify or YouTube Music
-              - **Free full songs**: complete tracks from independent artists on Audius, with search and genres; some can be downloaded to your phone
-            - **Better Home**: a Continue listening card, daily **Made for you** mixes, Top charts, Free music to discover, and Rediscover
-            - Broken or offline streams now skip to the next song instead of stopping
+            - **Brand-new design**:
+              - Floating pill navigation bar and a floating mini player with a spinning round cover and a progress ring
+              - Home: greeting header, search bar, filter chips (All, Playlists, Albums, Artists, Songs), a swipeable featured carousel, and Your Playlists, Top Artists, New Albums and Song List sections
+              - Player: a flower-shaped cover that turns like a record while playing, a wavy progress line, controls in a glass pill, and a live lyrics card at the bottom
+              - New Poppins font and rounder covers everywhere
+            - **Liked Songs** is now a tab in the bottom bar
+            - Removed the Online tab
 
             **Install:** download the APK below and open it on your phone (Android 8.0+).
             If you already have Own Wave, it will offer this update itself.

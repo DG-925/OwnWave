@@ -25,7 +25,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.guava.future
 
 class PlaybackService : MediaSessionService() {
 
@@ -71,20 +70,7 @@ class PlaybackService : MediaSessionService() {
                     controller: MediaSession.ControllerInfo,
                     mediaItems: MutableList<MediaItem>,
                 ): ListenableFuture<MutableList<MediaItem>> {
-                    val app = OwnWaveApp.instance
-                    if (mediaItems.all { (it.mediaId.toLongOrNull() ?: 0) >= 0 }) {
-                        return Futures.immediateFuture(mediaItems.mapNotNull { localItem(it) }.toMutableList())
-                    }
-                    // Online songs: get a fresh stream link (Deezer preview links expire).
-                    return serviceScope.future {
-                        mediaItems.mapNotNull { item ->
-                            val id = item.mediaId.toLongOrNull() ?: return@mapNotNull null
-                            if (id >= 0) return@mapNotNull localItem(item)
-                            val song = app.online.known(id) ?: return@mapNotNull null
-                            val uri = runCatching { app.online.resolveStream(song) }.getOrNull() ?: song.uri
-                            item.buildUpon().setUri(uri).build()
-                        }.toMutableList()
-                    }
+                    return Futures.immediateFuture(mediaItems.mapNotNull { localItem(it) }.toMutableList())
                 }
             })
             .build()
@@ -93,7 +79,7 @@ class PlaybackService : MediaSessionService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     private fun localItem(item: MediaItem): MediaItem? {
-        val id = item.mediaId.toLongOrNull() ?: return null
+        val id = item.mediaId.toLongOrNull()?.takeIf { it >= 0 } ?: return null
         return item.buildUpon().setUri(ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)).build()
     }
 

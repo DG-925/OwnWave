@@ -78,6 +78,7 @@ import com.ownwave.app.ui.components.PlaylistArt
 import com.ownwave.app.ui.components.SectionHeader
 import com.ownwave.app.ui.components.SongRow
 import com.ownwave.app.ui.theme.Wave
+import com.ownwave.app.ui.theme.glass
 import java.text.Normalizer
 
 private fun String.norm(): String =
@@ -106,23 +107,23 @@ fun SearchScreen(contentPadding: PaddingValues) {
                 Text("Search", style = MaterialTheme.typography.headlineMedium)
                 Spacer(Modifier.height(14.dp))
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White).padding(horizontal = 14.dp, vertical = 12.dp),
+                    Modifier.fillMaxWidth().glass(RoundedCornerShape(50), 0.09f).padding(horizontal = 18.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Rounded.Search, null, tint = Color.Black)
+                    Icon(Icons.Rounded.Search, null, tint = Wave.TextSecondary)
                     Spacer(Modifier.width(10.dp))
                     Box(Modifier.weight(1f)) {
-                        if (query.isEmpty()) Text("Songs, albums or artists", color = Color(0xFF6B6B7B))
+                        if (query.isEmpty()) Text("Songs, albums or artists", color = Wave.TextSecondary)
                         BasicTextField(
                             value = query, onValueChange = { query = it }, singleLine = true,
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.Black, fontWeight = FontWeight.Medium),
-                            cursorBrush = SolidColor(Color.Black),
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.White),
+                            cursorBrush = SolidColor(Color.White),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
                     if (query.isNotEmpty()) {
-                        Icon(Icons.Rounded.Clear, "Clear", tint = Color.Black, modifier = Modifier.clickable { query = "" })
+                        Icon(Icons.Rounded.Clear, "Clear", modifier = Modifier.clickable { query = "" })
                     }
                 }
             }
@@ -180,7 +181,7 @@ private fun BrowseGrid(albums: List<Album>) {
                 pair.forEachIndexed { col, album ->
                     val g = gradients[(row * 2 + col) % gradients.size]
                     Box(
-                        Modifier.weight(1f).height(100.dp).clip(RoundedCornerShape(10.dp))
+                        Modifier.weight(1f).height(100.dp).clip(RoundedCornerShape(22.dp))
                             .background(Brush.linearGradient(g)).clickable { nav.openAlbum(album.id) }
                     ) {
                         Text(
@@ -345,7 +346,7 @@ fun LibraryScreen(contentPadding: PaddingValues) {
 
 @Composable
 private fun chipColors() = FilterChipDefaults.filterChipColors(
-    containerColor = Wave.SurfaceHigh, labelColor = Wave.TextPrimary,
+    containerColor = Color.White.copy(alpha = 0.08f), labelColor = Wave.TextPrimary,
     selectedContainerColor = Color.White, selectedLabelColor = Color.Black
 )
 
@@ -378,7 +379,7 @@ private fun LibraryEntry(art: @Composable (Modifier) -> Unit, title: String, sub
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        art(Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)))
+        art(Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -92,9 +92,13 @@ import com.ownwave.app.data.ArtKey
 import com.ownwave.app.data.Song
 import com.ownwave.app.data.formatDuration
 import com.ownwave.app.ui.components.Artwork
+import com.ownwave.app.ui.components.WavySeekBar
+import com.ownwave.app.ui.components.scallopShape
+import com.ownwave.app.ui.components.rememberSpin
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.foundation.border
 import com.ownwave.app.ui.components.ArtBackdrop
 import com.ownwave.app.ui.theme.glass
-import com.ownwave.app.data.OnlineMusic
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import com.ownwave.app.ui.components.LocalArtPreview
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -162,6 +166,9 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean =
     val offsetY = remember { Animatable(0f) }
     val dismissPx = with(density) { 160.dp.toPx() }
 
+    // the record-like cover turns slowly while music plays, and stops where it is on pause
+    val spin = rememberSpin(state.isPlaying, 24_000)
+
     Box(
         Modifier
             .fillMaxSize()
@@ -181,52 +188,46 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean =
                 }
             }
     ) {
-        ArtBackdrop(song.art, Modifier.matchParentSize(), dim = 0.35f)
+        ArtBackdrop(song.art, Modifier.matchParentSize(), dim = 0.45f)
         Column(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp),
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // top bar
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, "Close", modifier = Modifier.size(32.dp)) }
+            // top bar: round glass buttons, title in the middle
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                GlassCircle(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, "Close") }
                 Column(
-                    Modifier.weight(1f).clickable(enabled = !song.isOnline) { onClose(); nav.openAlbum(song.albumId) },
+                    Modifier.weight(1f).clickable { onClose(); nav.openAlbum(song.albumId) },
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(
-                        when {
-                            song.isPreview -> "PREVIEW FROM TOP CHARTS"
-                            song.isOnline -> "STREAMING FROM AUDIUS"
-                            else -> "PLAYING FROM ALBUM"
-                        }, style = MaterialTheme.typography.labelSmall, color = Wave.TextPrimary.copy(alpha = 0.7f), letterSpacing = MaterialTheme.typography.labelSmall.letterSpacing * 1.5f)
-                    Text(song.album, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Now Playing", style = MaterialTheme.typography.titleSmall)
+                    Text(song.album, style = MaterialTheme.typography.labelSmall, color = Wave.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                SongMenuButton(song, tint = Wave.TextPrimary)
+                Box(Modifier.size(44.dp).glass(CircleShape), contentAlignment = Alignment.Center) {
+                    SongMenuButton(song, tint = Wave.TextPrimary)
+                }
             }
 
-            Spacer(Modifier.weight(0.6f))
+            Spacer(Modifier.weight(0.5f))
 
-            // artwork, swipe left/right to change songs
+            // scalloped, slowly turning cover; swipe left/right to change songs
             var dragX by remember { mutableFloatStateOf(0f) }
             val animX by animateFloatAsState(dragX, spring(stiffness = 600f), label = "artX")
-            val artScale by animateFloatAsState(if (state.isPlaying) 1f else 0.88f, spring(dampingRatio = 0.6f, stiffness = 300f), label = "artScale")
+            val artScale by animateFloatAsState(if (state.isPlaying) 1f else 0.92f, spring(dampingRatio = 0.6f, stiffness = 300f), label = "artScale")
+            val flower = remember { scallopShape() }
             AnimatedContent(
                 targetState = song,
                 contentKey = { it.id },
-                transitionSpec = { (fadeIn(tween(250)) + scaleIn(initialScale = 0.94f)) togetherWith fadeOut(tween(150)) },
-                label = "art"
+                transitionSpec = { (fadeIn(tween(250)) + scaleIn(initialScale = 0.9f)) togetherWith fadeOut(tween(150)) },
+                label = "art",
+                modifier = Modifier.fillMaxWidth(0.84f)
             ) { s ->
-                Artwork(
-                    s.art,
-                    Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
+                Box(
+                    Modifier.fillMaxWidth().aspectRatio(1f)
                         .graphicsLayer {
                             translationX = animX
                             scaleX = artScale; scaleY = artScale
-                            rotationZ = animX / 60f
                         }
-                        .shadow(24.dp, RoundedCornerShape(16.dp))
                         .pointerInput(Unit) {
                             detectHorizontalDragGestures(
                                 onDragEnd = {
@@ -236,31 +237,42 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean =
                                 onDragCancel = { dragX = 0f }
                             ) { change, amount -> change.consume(); dragX += amount }
                         },
-                    RoundedCornerShape(16.dp),
-                    sizeHint = 600.dp
-                )
+                    contentAlignment = Alignment.Center
+                ) {
+                    // soft halo ring behind the flower
+                    Box(Modifier.fillMaxSize().graphicsLayer { rotationZ = -spin / 2 }.border(1.dp, Color.White.copy(alpha = 0.18f), flower))
+                    Artwork(
+                        s.art,
+                        Modifier.fillMaxSize(0.92f)
+                            .graphicsLayer { rotationZ = spin }
+                            .shadow(30.dp, flower),
+                        flower,
+                        sizeHint = 600.dp
+                    )
+                    // record spindle
+                    Box(Modifier.size(18.dp).background(Wave.Background, CircleShape).border(2.dp, Color.White.copy(alpha = 0.7f), CircleShape))
+                }
             }
 
-            Spacer(Modifier.weight(0.6f))
+            Spacer(Modifier.weight(0.4f))
 
-            // title row
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
+            // title + like
+            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                SleepTimerButton { showSleep = true }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         song.title,
                         style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000)
                     )
                     Text(
                         song.artist,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = Wave.TextSecondary,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clickable(enabled = !song.isOnline) { onClose(); nav.openArtist(song.artist) }
+                        modifier = Modifier.clickable { onClose(); nav.openArtist(song.artist) }
                     )
-                    if (song.isPreview) FullSongChip(song)
                 }
                 val isLiked = song.id in liked
                 val heartScale by animateFloatAsState(if (isLiked) 1.15f else 1f, spring(dampingRatio = 0.35f), label = "heart")
@@ -268,40 +280,36 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean =
                     Icon(
                         if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Like",
                         tint = Color.White,
-                        modifier = Modifier.size(28.dp).graphicsLayer { scaleX = heartScale; scaleY = heartScale }
+                        modifier = Modifier.size(26.dp).graphicsLayer { scaleX = heartScale; scaleY = heartScale }
                     )
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
             SeekBar(song, state.isPlaying, state.durationMs.takeIf { it > 0 } ?: song.durationMs)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(14.dp))
 
-            // transport
+            // controls in a glass pill
             Row(
-                Modifier.fillMaxWidth(),
+                Modifier.padding(horizontal = 20.dp).fillMaxWidth().glass(RoundedCornerShape(40.dp), 0.08f)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { app.player.toggleShuffle() }) {
-                    ToggleIcon(Icons.Rounded.Shuffle, "Shuffle", state.shuffle)
-                }
-                IconButton(onClick = { app.player.previous() }, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Rounded.SkipPrevious, "Previous", modifier = Modifier.size(40.dp))
+                IconButton(onClick = { app.player.toggleShuffle() }) { ToggleIcon(Icons.Rounded.Shuffle, "Shuffle", state.shuffle) }
+                IconButton(onClick = { app.player.previous() }, modifier = Modifier.size(52.dp)) {
+                    Icon(Icons.Rounded.SkipPrevious, "Previous", modifier = Modifier.size(34.dp))
                 }
                 Box(
-                    Modifier.size(72.dp).clip(CircleShape).background(Color.White).clickable { app.player.togglePlay() },
+                    Modifier.size(66.dp).shadow(16.dp, CircleShape).clip(CircleShape).background(Color.White).clickable { app.player.togglePlay() },
                     contentAlignment = Alignment.Center
                 ) {
                     AnimatedContent(state.isPlaying, label = "pp", transitionSpec = { scaleIn() togetherWith fadeOut() }) { playing ->
-                        Icon(
-                            if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play/pause",
-                            tint = Color.Black, modifier = Modifier.size(40.dp)
-                        )
+                        Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play/pause", tint = Color.Black, modifier = Modifier.size(36.dp))
                     }
                 }
-                IconButton(onClick = { app.player.next() }, enabled = state.hasNext || state.repeatMode != Player.REPEAT_MODE_OFF, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Rounded.SkipNext, "Next", modifier = Modifier.size(40.dp))
+                IconButton(onClick = { app.player.next() }, enabled = state.hasNext || state.repeatMode != Player.REPEAT_MODE_OFF, modifier = Modifier.size(52.dp)) {
+                    Icon(Icons.Rounded.SkipNext, "Next", modifier = Modifier.size(34.dp))
                 }
                 IconButton(onClick = { app.player.cycleRepeat() }) {
                     ToggleIcon(
@@ -311,18 +319,10 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean =
                 }
             }
 
-            Row(
-                Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SleepTimerButton { showSleep = true }
-                Spacer(Modifier.width(8.dp))
-                LyricsPill(song, state.isPlaying, Modifier.weight(1f)) { showLyrics = true }
-                Spacer(Modifier.width(8.dp))
-                IconButton(onClick = { showQueue = true }) {
-                    Icon(Icons.AutoMirrored.Rounded.QueueMusic, "Queue")
-                }
-            }
+            Spacer(Modifier.weight(0.3f))
+
+            // lyrics card peeking from the bottom
+            LyricsCard(song, state.isPlaying, onOpen = { showLyrics = true }, onQueue = { showQueue = true })
         }
     }
 
@@ -377,64 +377,17 @@ private fun ToggleIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, la
     }
 }
 
-/** For 30-second previews: open the full song in a streaming app. */
-@Composable
-fun FullSongChip(song: Song) {
-    val ctx = LocalContext.current
-    var open by remember { mutableStateOf(false) }
-    Box(Modifier.padding(top = 8.dp)) {
-        Row(
-            Modifier.glass(RoundedCornerShape(50)).clickable { open = true }.padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("30-sec preview · Play full song", style = MaterialTheme.typography.labelMedium)
-            Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, modifier = Modifier.padding(start = 6.dp).size(14.dp))
-        }
-        androidx.compose.material3.DropdownMenu(open, { open = false }, containerColor = Wave.SurfaceHigh, shape = RoundedCornerShape(14.dp)) {
-            listOf("Spotify" to OnlineMusic.spotifySearch(song), "YouTube Music" to OnlineMusic.youtubeMusicSearch(song)).forEach { (name, url) ->
-                androidx.compose.material3.DropdownMenuItem(
-                    text = { Text("Open in $name") },
-                    onClick = {
-                        open = false
-                        runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
-                    }
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SeekBar(song: Song, isPlaying: Boolean, durationMs: Long) {
     val app = OwnWaveApp.instance
     val position by rememberPlaybackPosition(isPlaying, song.id)
     var dragging by remember { mutableStateOf<Float?>(null) }
-    val fraction = dragging ?: if (durationMs > 0) (position.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-    Column(Modifier.fillMaxWidth()) {
-        Slider(
-            value = fraction,
-            onValueChange = { dragging = it },
-            onValueChangeFinished = {
-                dragging?.let { app.player.seekTo((it * durationMs).toLong()) }
-                dragging = null
-            },
-            thumb = {
-                val size by animateFloatAsState(if (dragging != null) 18f else 13f, label = "thumb")
-                Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(size.dp).shadow(2.dp, CircleShape).background(Color.White, CircleShape))
-                }
-            },
-            track = { sliderState ->
-                SliderDefaults.Track(
-                    sliderState = sliderState,
-                    colors = SliderDefaults.colors(activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = 0.2f)),
-                    drawStopIndicator = null,
-                    thumbTrackGapSize = 0.dp,
-                    modifier = Modifier.height(4.dp)
-                )
-            },
-            modifier = Modifier.fillMaxWidth().height(28.dp)
+    val fraction = if (durationMs > 0) (position.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+        WavySeekBar(
+            progress = fraction, playing = isPlaying,
+            onSeek = { app.player.seekTo((it * durationMs).toLong()) },
+            onDrag = { dragging = it },
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             val shown = dragging?.let { (it * durationMs).toLong() } ?: position
@@ -442,4 +395,9 @@ private fun SeekBar(song: Song, isPlaying: Boolean, durationMs: Long) {
             Text(formatDuration(durationMs), style = MaterialTheme.typography.labelSmall, color = Wave.TextSecondary)
         }
     }
+}
+
+@Composable
+fun GlassCircle(onClick: () -> Unit, size: androidx.compose.ui.unit.Dp = 44.dp, content: @Composable () -> Unit) {
+    Box(Modifier.size(size).glass(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) { content() }
 }

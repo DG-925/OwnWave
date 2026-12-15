@@ -26,7 +26,6 @@ import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
-import com.ownwave.app.data.OnlineMusic
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -72,8 +71,9 @@ interface Navigator {
     fun openFolder(path: String)
     fun openImport()
     fun openEqualizer()
-    fun openOnline(free: Boolean)
     fun openMix(index: Int)
+    fun openSearch()
+    fun openLibrary()
     fun openPlaylist(id: Long)
     fun addToPlaylist(songIds: List<Long>)
     fun back()
@@ -107,9 +107,9 @@ fun SongRow(
     ) {
         if (showArt) {
             Box {
-                Artwork(song.art, Modifier.size(50.dp), RoundedCornerShape(8.dp), sizeHint = 50.dp)
+                Artwork(song.art, Modifier.size(52.dp), RoundedCornerShape(16.dp), sizeHint = 52.dp)
                 if (selected) Box(
-                    Modifier.size(50.dp).background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(8.dp)),
+                    Modifier.size(52.dp).background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(16.dp)),
                     contentAlignment = Alignment.Center
                 ) { Icon(Icons.Rounded.CheckCircle, null, tint = Wave.Cyan) }
             }
@@ -137,12 +137,7 @@ fun SongRow(
             }
             Spacer(Modifier.height(2.dp))
             Text(
-                when {
-                    !showArt -> song.artist
-                    song.isPreview -> "${song.artist} • Preview"
-                    song.downloadable -> "${song.artist} • ${formatDuration(song.durationMs)} • Free download"
-                    else -> "${song.artist} • ${formatDuration(song.durationMs)}"
-                },
+                if (showArt) "${song.artist} • ${formatDuration(song.durationMs)}" else song.artist,
                 style = MaterialTheme.typography.bodySmall,
                 color = Wave.TextSecondary,
                 maxLines = 1, overflow = TextOverflow.Ellipsis
@@ -182,32 +177,8 @@ fun SongMenuButton(song: Song, tint: Color = Wave.TextSecondary, playlistId: Lon
             }
             MenuItem("Play next", Icons.AutoMirrored.Rounded.QueueMusic) { app.player.playNext(song); open = false }
             MenuItem("Add to queue", Icons.AutoMirrored.Rounded.PlaylistAdd) { app.player.addToQueue(song); open = false }
-            if (!song.isOnline) {
-                MenuItem("Go to album", Icons.Rounded.Album) { open = false; nav.openAlbum(song.albumId) }
-                MenuItem("Go to artist", Icons.Rounded.Person) { open = false; nav.openArtist(song.artist) }
-            }
-            if (song.downloadable) {
-                MenuItem("Download to phone", Icons.Rounded.Download) {
-                    open = false
-                    Toast.makeText(ctx, "Downloading ${song.title}…", Toast.LENGTH_SHORT).show()
-                    scope.launch {
-                        val r = app.online.download(song)
-                        Toast.makeText(
-                            ctx,
-                            if (r.isSuccess) "Saved to Music/Own Wave" else "Download failed: ${r.exceptionOrNull()?.message}",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                }
-            }
-            if (song.isPreview) {
-                MenuItem("Full song on Spotify", Icons.AutoMirrored.Rounded.OpenInNew) {
-                    open = false; openUrl(ctx, OnlineMusic.spotifySearch(song))
-                }
-                MenuItem("Full song on YouTube Music", Icons.AutoMirrored.Rounded.OpenInNew) {
-                    open = false; openUrl(ctx, OnlineMusic.youtubeMusicSearch(song))
-                }
-            }
+            MenuItem("Go to album", Icons.Rounded.Album) { open = false; nav.openAlbum(song.albumId) }
+            MenuItem("Go to artist", Icons.Rounded.Person) { open = false; nav.openArtist(song.artist) }
         }
     }
 }

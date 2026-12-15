@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -59,7 +60,9 @@ fun SelectionBar(selection: SongSelection, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val songs = selection.ids.mapNotNull { app.song(it) }
     Column(
-        modifier.fillMaxWidth().padding(horizontal = 8.dp).glass(RoundedCornerShape(14.dp), 0.12f)
+        modifier.fillMaxWidth().padding(horizontal = 12.dp)
+            .background(Color(0xFF17171A).copy(alpha = 0.96f), RoundedCornerShape(26.dp))
+            .glass(RoundedCornerShape(26.dp), 0.06f)
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { selection.clear() }) { Icon(Icons.Rounded.Close, "Cancel") }

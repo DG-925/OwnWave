@@ -18,6 +18,9 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import com.ownwave.app.R
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -30,9 +33,9 @@ object Wave {
     val Violet = Color.White
     val Cyan = Color.White
     val Pink = Color(0xFFD4D4D4)
-    val Background = Color(0xFF050505)
-    val Surface = Color(0xFF111111)
-    val SurfaceHigh = Color(0xFF1C1C1C)
+    val Background = Color(0xFF0B0B0C)
+    val Surface = Color(0xFF151517)
+    val SurfaceHigh = Color(0xFF1F1F22)
     val TextPrimary = Color(0xFFF5F5F5)
     val TextSecondary = Color(0xFF9B9B9B)
     val Danger = Color(0xFFFF6B6B)
@@ -74,18 +77,34 @@ private val colors = darkColorScheme(
     error = Wave.Danger,
 )
 
+val Poppins = FontFamily(
+    Font(R.font.poppins_regular, FontWeight.Normal),
+    Font(R.font.poppins_medium, FontWeight.Medium),
+    Font(R.font.poppins_semibold, FontWeight.SemiBold),
+    Font(R.font.poppins_bold, FontWeight.Bold),
+    Font(R.font.poppins_extrabold, FontWeight.ExtraBold),
+    Font(R.font.poppins_extrabold, FontWeight.Black),
+)
+
 private val base = Typography()
+private fun TextStyle.p(weight: FontWeight, size: Int? = null, spacing: Float = 0f) =
+    copy(fontFamily = Poppins, fontWeight = weight, letterSpacing = spacing.sp, fontSize = size?.sp ?: fontSize)
 private val typography = Typography(
-    displaySmall = base.displaySmall.copy(fontWeight = FontWeight.Black, letterSpacing = (-1).sp),
-    headlineLarge = base.headlineLarge.copy(fontWeight = FontWeight.Black, letterSpacing = (-1).sp),
-    headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp),
-    headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
-    titleLarge = base.titleLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp),
-    titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-    titleSmall = base.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-    labelLarge = base.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-    bodyMedium = base.bodyMedium,
-    bodySmall = base.bodySmall,
+    displayLarge = base.displayLarge.p(FontWeight.Bold),
+    displayMedium = base.displayMedium.p(FontWeight.Bold),
+    displaySmall = base.displaySmall.p(FontWeight.Bold, spacing = -1f),
+    headlineLarge = base.headlineLarge.p(FontWeight.Bold, 30, -0.8f),
+    headlineMedium = base.headlineMedium.p(FontWeight.SemiBold, 26, -0.5f),
+    headlineSmall = base.headlineSmall.p(FontWeight.SemiBold, 22, -0.3f),
+    titleLarge = base.titleLarge.p(FontWeight.SemiBold, 20, -0.2f),
+    titleMedium = base.titleMedium.p(FontWeight.Medium, 16),
+    titleSmall = base.titleSmall.p(FontWeight.Medium, 14),
+    bodyLarge = base.bodyLarge.p(FontWeight.Normal, 15),
+    bodyMedium = base.bodyMedium.p(FontWeight.Normal, 14),
+    bodySmall = base.bodySmall.p(FontWeight.Normal, 12),
+    labelLarge = base.labelLarge.p(FontWeight.Medium, 14),
+    labelMedium = base.labelMedium.p(FontWeight.Medium, 12),
+    labelSmall = base.labelSmall.p(FontWeight.Medium, 11),
 )
 
 @Composable

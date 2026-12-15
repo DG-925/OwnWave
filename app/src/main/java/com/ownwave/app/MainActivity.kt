@@ -83,8 +83,6 @@ import com.ownwave.app.ui.screens.LibraryScreen
 import com.ownwave.app.ui.screens.LikedScreen
 import com.ownwave.app.ui.screens.NowPlayingScreen
 import com.ownwave.app.ui.screens.PlaylistScreen
-import com.ownwave.app.ui.screens.OnlineScreen
-import com.ownwave.app.ui.screens.OnlineSource
 import com.ownwave.app.ui.screens.MixScreen
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
@@ -93,7 +91,14 @@ import dev.chrisbanes.haze.haze
 import dev.chrisbanes.haze.hazeChild
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.draw.clip
+import com.ownwave.app.ui.theme.glass
 import com.ownwave.app.ui.screens.AllSongsScreen
 import com.ownwave.app.ui.screens.FolderScreen
 import com.ownwave.app.ui.screens.ImportScreen
@@ -169,7 +174,6 @@ internal object Routes {
     const val FOLDER = "folder/{path}"
     const val IMPORT = "import"
     const val EQUALIZER = "equalizer"
-    const val ONLINE = "online?src={src}"
     const val MIX = "mix/{i}"
 }
 
@@ -216,11 +220,14 @@ internal fun OwnWaveRoot(
             override fun openAllSongs() { nowPlayingOpen = false; nav.navigate(Routes.ALL) { launchSingleTop = true } }
             override fun openFolder(path: String) { nav.navigate("folder/${android.net.Uri.encode(path)}") { launchSingleTop = true } }
             override fun openImport() { nowPlayingOpen = false; nav.navigate(Routes.IMPORT) { launchSingleTop = true } }
-            override fun openOnline(free: Boolean) {
+            override fun openSearch() = tab(Routes.SEARCH)
+            override fun openLibrary() = tab(Routes.LIBRARY)
+            fun tab(r: String) {
                 nowPlayingOpen = false
-                nav.navigate("online?src=${if (free) "free" else "charts"}") {
+                nav.navigate(r) {
                     popUpTo(nav.graph.findStartDestination().id) { saveState = true }
                     launchSingleTop = true
+                    restoreState = true
                 }
             }
             override fun openMix(index: Int) { nav.navigate("mix/$index") { launchSingleTop = true } }
@@ -233,7 +240,7 @@ internal fun OwnWaveRoot(
     CompositionLocalProvider(LocalNavigator provides navigator, LocalSelection provides selection) {
         Box(Modifier.fillMaxSize()) {
             // Space for the mini player + nav bar so lists can scroll under them.
-            val bottomSpace = if (current != null) 150.dp else 86.dp
+            val bottomSpace = if (current != null) 170.dp else 100.dp
             val padding = PaddingValues(bottom = bottomSpace)
             NavHost(
                 nav, startDestination = startRoute,
@@ -252,9 +259,6 @@ internal fun OwnWaveRoot(
                     AlbumScreen(it.arguments?.getLong("id") ?: -1, padding)
                 }
                 composable(Routes.ALL) { AllSongsScreen(padding) }
-                composable(Routes.ONLINE, listOf(navArgument("src") { type = NavType.StringType; defaultValue = "charts" })) {
-                    OnlineScreen(padding, if (it.arguments?.getString("src") == "free") OnlineSource.Free else OnlineSource.Charts)
-                }
                 composable(Routes.MIX, listOf(navArgument("i") { type = NavType.IntType })) {
                     MixScreen(it.arguments?.getInt("i") ?: 0, padding)
                 }
@@ -271,28 +275,24 @@ internal fun OwnWaveRoot(
                 }
             }
 
-            // Bottom: mini player above a translucent nav bar with a fade.
+            // Bottom: floating glass mini player + floating pill navigation.
+            val glassStyle = HazeStyle(
+                backgroundColor = Wave.Background,
+                tint = HazeTint(Color(0xFF141416).copy(alpha = 0.62f)),
+                blurRadius = 26.dp,
+                noiseFactor = 0.05f,
+            )
+            Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(110.dp)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Wave.Background.copy(alpha = 0.85f))))
+            )
             Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .hazeChild(
-                        hazeState,
-                        style = HazeStyle(
-                            backgroundColor = Wave.Background,
-                            tint = HazeTint(Color.Black.copy(alpha = 0.55f)),
-                            blurRadius = 28.dp,
-                            noiseFactor = 0.06f,
-                        )
-                    )
-                    .border(0.7.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.14f), Color.Transparent)), RectangleShape)
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (selection.active) {
-                    Spacer(Modifier.height(8.dp))
-                    SelectionBar(selection)
-                } else if (current != null) {
-                    Spacer(Modifier.height(8.dp))
-                    MiniPlayer(current)
-                }
-                BottomBar(nav)
+                if (selection.active) SelectionBar(selection)
+                else if (current != null) MiniPlayer(current, Modifier.hazeChild(hazeState, RoundedCornerShape(30.dp), glassStyle))
+                BottomBar(nav, Modifier.hazeChild(hazeState, RoundedCornerShape(50), glassStyle))
             }
 
             AnimatedVisibility(
@@ -309,34 +309,37 @@ internal fun OwnWaveRoot(
 }
 
 @Composable
-private fun BottomBar(nav: NavHostController) {
+private fun BottomBar(nav: NavHostController, glass: Modifier) {
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val tabs = listOf(
         Triple(Routes.HOME, "Home", Icons.Rounded.Home),
         Triple(Routes.SEARCH, "Search", Icons.Rounded.Search),
-        Triple(Routes.ONLINE, "Online", Icons.Rounded.Public),
         Triple(Routes.LIBRARY, "Library", Icons.Rounded.LibraryMusic),
+        Triple(Routes.LIKED, "Liked", Icons.Rounded.Favorite),
     )
-    NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp, modifier = Modifier.height(80.dp + 0.dp)) {
+    Row(
+        Modifier.padding(horizontal = 56.dp).fillMaxWidth().then(glass)
+            .glass(RoundedCornerShape(50), 0.04f).padding(6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         tabs.forEach { (r, label, icon) ->
-            NavigationBarItem(
-                selected = route == r || (r == Routes.ONLINE && route?.startsWith("online") == true),
-                onClick = {
-                    nav.navigate(if (r == Routes.ONLINE) "online" else r) {
-                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
-                icon = { Icon(icon, label) },
-                label = { Text(label) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Color.White, selectedTextColor = Color.White,
-                    unselectedIconColor = Wave.TextSecondary, unselectedTextColor = Wave.TextSecondary,
-                    indicatorColor = Color.White.copy(alpha = 0.16f)
-                )
-            )
+            val selected = route == r
+            val bg by animateColorAsState(if (selected) Color.White else Color.Transparent, label = "tab")
+            Box(
+                Modifier.size(50.dp).clip(CircleShape).background(bg)
+                    .clickable {
+                        nav.navigate(r) {
+                            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, label, tint = if (selected) Color.Black else Wave.TextSecondary)
+            }
         }
     }
 }
