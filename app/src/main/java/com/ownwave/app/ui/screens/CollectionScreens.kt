@@ -22,27 +22,39 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -55,37 +67,51 @@ import com.ownwave.app.ui.components.Artwork
 import com.ownwave.app.ui.components.EmptyState
 import com.ownwave.app.ui.components.GradientPlayButton
 import com.ownwave.app.ui.components.LocalNavigator
+import com.ownwave.app.ui.components.NameDialog
+import com.ownwave.app.ui.components.PlaylistArt
 import com.ownwave.app.ui.components.SectionHeader
 import com.ownwave.app.ui.components.SongRow
 import com.ownwave.app.ui.theme.Wave
 
+private fun plural(n: Int, word: String) = "$n ${if (n == 1) word else word + "s"}"
+
+data class MenuAction(val label: String, val icon: ImageVector, val onClick: () -> Unit)
+
 @Composable
 fun AlbumScreen(albumId: Long, contentPadding: PaddingValues) {
+    val nav = LocalNavigator.current
     val library by OwnWaveApp.instance.music.library.collectAsState()
     val album = library.albumsById[albumId]
     if (album == null) { MissingScreen(contentPadding); return }
     val meta = buildString {
         append(album.artist)
         if (album.year > 0) append(" • ${album.year}")
-        append(" • ${album.songs.size} songs, ${formatDuration(album.durationMs)}")
+        append(" • ${plural(album.songs.size, "song")}, ${formatDuration(album.durationMs)}")
     }
     CollectionScreen(
-        title = album.title, subtitle = meta, art = album.art, artShape = RoundedCornerShape(12.dp),
-        songs = album.songs, numbered = true, contentPadding = contentPadding,
+        title = album.title, subtitle = meta, songs = album.songs, numbered = true, contentPadding = contentPadding,
+        colorArt = album.art,
+        headerArt = { m -> Artwork(album.art, m, RoundedCornerShape(12.dp), sizeHint = 300.dp, icon = Icons.Rounded.Album) },
+        artShape = RoundedCornerShape(12.dp),
+        actions = listOf(MenuAction("Add to playlist", Icons.AutoMirrored.Rounded.PlaylistAdd) { nav.addToPlaylist(album.songs.map { it.id }) }),
     )
 }
 
 @Composable
 fun ArtistScreen(name: String, contentPadding: PaddingValues) {
+    val nav = LocalNavigator.current
     val library by OwnWaveApp.instance.music.library.collectAsState()
     val artist = library.artists.firstOrNull { it.name == name }
     if (artist == null) { MissingScreen(contentPadding); return }
     CollectionScreen(
         title = artist.name,
-        subtitle = "${artist.albums.size} ${if (artist.albums.size == 1) "album" else "albums"} • ${artist.songs.size} ${if (artist.songs.size == 1) "song" else "songs"}",
-        art = artist.art, artShape = CircleShape, artIcon = ArtistIcon,
+        subtitle = "${plural(artist.albums.size, "album")} • ${plural(artist.songs.size, "song")}",
         songs = artist.songs, numbered = false, contentPadding = contentPadding,
-        footer = if (artist.albums.size > 0) ({
+        colorArt = artist.art,
+        headerArt = { m -> Artwork(artist.art, m, CircleShape, sizeHint = 300.dp, icon = ArtistIcon) },
+        artShape = CircleShape,
+        actions = listOf(MenuAction("Add to playlist", Icons.AutoMirrored.Rounded.PlaylistAdd) { nav.addToPlaylist(artist.songs.map { it.id }) }),
+        footer = if (artist.albums.isNotEmpty()) ({
             SectionHeader("Albums")
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 items(artist.albums, key = { it.id }) { AlbumCard(it) }
@@ -101,10 +127,59 @@ fun LikedScreen(contentPadding: PaddingValues) {
     val liked by app.history.liked.collectAsState()
     val songs = remember(library, liked) { liked.mapNotNull { library.songsById[it] } }
     CollectionScreen(
-        title = "Liked Songs", subtitle = "${songs.size} songs", art = null,
-        artShape = RoundedCornerShape(12.dp), songs = songs, numbered = false,
-        contentPadding = contentPadding, likedHeader = true,
+        title = "Liked Songs", subtitle = plural(songs.size, "song"), songs = songs, numbered = false,
+        contentPadding = contentPadding, color = Color(0xFF3B2A8A),
+        headerArt = { m ->
+            Box(m.background(Brush.linearGradient(listOf(Wave.Violet, Wave.Cyan)), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Favorite, null, tint = Color.White, modifier = Modifier.size(84.dp))
+            }
+        },
+        artShape = RoundedCornerShape(12.dp),
         empty = { EmptyState("Songs you like will appear here", "Tap the heart on any song to save it.") }
+    )
+}
+
+@Composable
+fun PlaylistScreen(id: Long, contentPadding: PaddingValues) {
+    val app = OwnWaveApp.instance
+    val nav = LocalNavigator.current
+    val library by app.music.library.collectAsState()
+    val playlists by app.playlists.playlists.collectAsState()
+    val playlist = playlists.firstOrNull { it.id == id }
+    if (playlist == null) { MissingScreen(contentPadding); return }
+    val songs = remember(library, playlist.songIds) { playlist.songIds.mapNotNull { library.songsById[it] } }
+    var renaming by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+
+    CollectionScreen(
+        title = playlist.name,
+        subtitle = "${plural(songs.size, "song")}, ${formatDuration(songs.sumOf { it.durationMs })}",
+        songs = songs, numbered = false, contentPadding = contentPadding, playlistId = playlist.id,
+        colorArt = songs.firstOrNull()?.art,
+        headerArt = { m -> PlaylistArt(playlist, library, m, RoundedCornerShape(12.dp), 300.dp) },
+        artShape = RoundedCornerShape(12.dp),
+        actions = listOf(
+            MenuAction("Rename", Icons.Rounded.Edit) { renaming = true },
+            MenuAction("Delete playlist", Icons.Rounded.Delete) { deleting = true },
+        ),
+        empty = { EmptyState("This playlist is empty", "Use ⋮ → Add to playlist on any song.") }
+    )
+
+    if (renaming) NameDialog("Rename playlist", playlist.name, "Save", { renaming = false }) {
+        app.playlists.rename(playlist.id, it); renaming = false
+    }
+    if (deleting) AlertDialog(
+        onDismissRequest = { deleting = false },
+        containerColor = Wave.Surface,
+        title = { Text("Delete \"${playlist.name}\"?") },
+        text = { Text("The songs stay on your phone.", color = Wave.TextSecondary) },
+        confirmButton = {
+            Button(
+                onClick = { deleting = false; nav.back(); app.playlists.delete(playlist.id) },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE5484D))
+            ) { Text("Delete") }
+        },
+        dismissButton = { TextButton(onClick = { deleting = false }) { Text("Cancel") } }
     )
 }
 
@@ -128,19 +203,22 @@ private fun BackButton(modifier: Modifier = Modifier) {
 private fun CollectionScreen(
     title: String,
     subtitle: String,
-    art: ArtKey?,
-    artShape: Shape,
     songs: List<Song>,
     numbered: Boolean,
     contentPadding: PaddingValues,
-    artIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
-    likedHeader: Boolean = false,
+    headerArt: @Composable (Modifier) -> Unit,
+    artShape: androidx.compose.ui.graphics.Shape,
+    colorArt: ArtKey? = null,
+    color: Color? = null,
+    playlistId: Long? = null,
+    actions: List<MenuAction> = emptyList(),
     footer: (@Composable () -> Unit)? = null,
     empty: (@Composable () -> Unit)? = null,
 ) {
     val app = OwnWaveApp.instance
     val state by app.player.state.collectAsState()
-    val color = if (likedHeader) Color(0xFF3B2A8A) else rememberArtColor(art)
+    val artColor = rememberArtColor(colorArt)
+    val bg = color ?: artColor
     val listState = rememberLazyListState()
     // Shrink + fade the art as it scrolls away, for a smooth parallax header.
     val headerProgress by remember {
@@ -156,22 +234,17 @@ private fun CollectionScreen(
             item(key = "header") {
                 Column(
                     Modifier.fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(color, Wave.Background)))
+                        .background(Brush.verticalGradient(listOf(bg, Wave.Background)))
                         .statusBarsPadding()
                         .padding(top = 48.dp, bottom = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    val artMod = Modifier.size(230.dp).graphicsLayer {
-                        val s = 1f - headerProgress * 0.25f
-                        scaleX = s; scaleY = s; alpha = 1f - headerProgress
-                    }.shadow(20.dp, artShape)
-                    if (likedHeader) {
-                        Box(artMod.background(Brush.linearGradient(listOf(Wave.Violet, Wave.Cyan)), artShape), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.Favorite, null, tint = Color.White, modifier = Modifier.size(84.dp))
-                        }
-                    } else {
-                        Artwork(art, artMod, artShape, sizeHint = 300.dp, icon = artIcon ?: Icons.Rounded.Album)
-                    }
+                    headerArt(
+                        Modifier.size(230.dp).graphicsLayer {
+                            val s = 1f - headerProgress * 0.25f
+                            scaleX = s; scaleY = s; alpha = 1f - headerProgress
+                        }.shadow(20.dp, artShape)
+                    )
                     Spacer(Modifier.height(20.dp))
                     Text(
                         title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center,
@@ -205,7 +278,8 @@ private fun CollectionScreen(
                 SongRow(
                     s, isCurrent = s.id == state.currentId,
                     onClick = { app.player.play(songs, i) },
-                    showArt = !numbered, index = if (numbered) i + 1 else null
+                    showArt = !numbered, index = if (numbered) i + 1 else null,
+                    playlistId = playlistId,
                 )
             }
             footer?.let { f -> item(key = "footer") { f() } }
@@ -215,7 +289,7 @@ private fun CollectionScreen(
         // Toolbar that fades in as the header scrolls away.
         Box(
             Modifier.fillMaxWidth()
-                .background(color.copy(alpha = headerProgress).compositeOverBackground())
+                .background(bg.copy(alpha = headerProgress).compositeOverBackground())
                 .statusBarsPadding()
         ) {
             BackButton(Modifier.align(Alignment.CenterStart))
@@ -223,6 +297,20 @@ private fun CollectionScreen(
                 title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.align(Alignment.Center).padding(horizontal = 64.dp).graphicsLayer { alpha = headerProgress }
             )
+            if (actions.isNotEmpty()) {
+                var open by remember { mutableStateOf(false) }
+                Box(Modifier.align(Alignment.CenterEnd).padding(4.dp)) {
+                    IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, "More") }
+                    DropdownMenu(open, { open = false }, containerColor = Wave.SurfaceHigh, shape = RoundedCornerShape(14.dp)) {
+                        actions.forEach { a ->
+                            DropdownMenuItem(
+                                text = { Text(a.label) }, leadingIcon = { Icon(a.icon, null) },
+                                onClick = { open = false; a.onClick() }
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

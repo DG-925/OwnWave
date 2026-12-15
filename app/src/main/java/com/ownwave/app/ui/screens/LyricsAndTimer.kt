@@ -1,0 +1,260 @@
+package com.ownwave.app.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.ownwave.app.OwnWaveApp
+import com.ownwave.app.data.LyricLine
+import com.ownwave.app.data.Lyrics
+import com.ownwave.app.data.Song
+import com.ownwave.app.playback.SleepTimer
+import com.ownwave.app.ui.components.rememberPlaybackPosition
+import com.ownwave.app.ui.theme.Wave
+import kotlinx.coroutines.delay
+
+/** null while loading / offline. Screenshot tests can inject lyrics through [LocalLyricsPreview]. */
+@Composable
+fun rememberLyrics(song: Song): Lyrics? {
+    val preview = LocalLyricsPreview.current
+    if (preview != null) return preview(song)
+    val app = OwnWaveApp.instance
+    return produceState<Lyrics?>(null, song.id) { value = app.lyrics.get(song) }.value
+}
+
+val LocalLyricsPreview = androidx.compose.runtime.staticCompositionLocalOf<((Song) -> Lyrics?)?> { null }
+
+fun currentLineIndex(lines: List<LyricLine>, positionMs: Long): Int {
+    // binary search: last line whose time <= position
+    var lo = 0; var hi = lines.lastIndex; var ans = -1
+    while (lo <= hi) {
+        val mid = (lo + hi) / 2
+        if (lines[mid].timeMs <= positionMs + 300) { ans = mid; lo = mid + 1 } else hi = mid - 1
+    }
+    return ans
+}
+
+/** Compact card under the controls showing the current lyric line. */
+@Composable
+fun LyricsPill(song: Song, isPlaying: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val lyrics = rememberLyrics(song)
+    val position by rememberPlaybackPosition(isPlaying, song.id, 300)
+    val line = when (lyrics) {
+        is Lyrics.Synced -> currentLineIndex(lyrics.lines, position).let { i ->
+            lyrics.lines.getOrNull(i)?.text?.ifBlank { "♪" } ?: lyrics.lines.firstOrNull { it.text.isNotBlank() }?.text ?: "♪"
+        }
+        is Lyrics.Plain -> lyrics.text.lineSequence().firstOrNull { it.isNotBlank() } ?: ""
+        Lyrics.Instrumental -> "Instrumental"
+        Lyrics.NotFound -> "No lyrics found"
+        null -> "Lyrics"
+    }
+    val enabled = lyrics is Lyrics.Synced || lyrics is Lyrics.Plain
+    Row(
+        modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.10f))
+            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Rounded.Lyrics, null, modifier = Modifier.size(18.dp), tint = if (enabled) Wave.Cyan else Wave.TextSecondary)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            line, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = if (enabled) Wave.TextPrimary else Wave.TextSecondary
+        )
+    }
+}
+
+@Composable
+fun LyricsView(song: Song, isPlaying: Boolean, color: Color, onClose: () -> Unit) {
+    val app = OwnWaveApp.instance
+    val lyrics = rememberLyrics(song)
+    BackHandler(onBack = onClose)
+    Box(
+        Modifier.fillMaxSize()
+            .background(Wave.Background)
+            .background(Brush.verticalGradient(listOf(lerp(color, Color.Black, 0.15f), lerp(color, Wave.Background, 0.7f))))
+    ) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, "Close", modifier = Modifier.size(32.dp)) }
+                Column(Modifier.weight(1f)) {
+                    Text(song.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(song.artist, style = MaterialTheme.typography.bodySmall, color = Wave.TextPrimary.copy(alpha = 0.7f), maxLines = 1)
+                }
+            }
+            when (lyrics) {
+                is Lyrics.Synced -> SyncedLyrics(song, lyrics.lines, isPlaying) { app.player.seekTo(it) }
+                is Lyrics.Plain -> Text(
+                    lyrics.text,
+                    style = MaterialTheme.typography.headlineSmall.copy(lineHeight = 36.sp),
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.verticalScroll(rememberScrollState()).padding(24.dp)
+                )
+                null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
+                else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("No lyrics for this song", color = Wave.TextSecondary)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SyncedLyrics(song: Song, lines: List<LyricLine>, isPlaying: Boolean, onSeek: (Long) -> Unit) {
+    val position by rememberPlaybackPosition(isPlaying, song.id, 150)
+    val current = currentLineIndex(lines, position)
+    val listState = rememberLazyListState()
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val offsetPx = with(density) { (maxHeight * 0.3f).roundToPx() }
+        LaunchedEffect(current) {
+            if (current >= 0) listState.animateScrollToItem(current, -offsetPx)
+        }
+        LazyColumn(
+            state = listState,
+            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 16.dp, bottom = maxHeight * 0.6f),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+            modifier = Modifier.fillMaxSize()
+                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    // fade lines in/out at the top and bottom edges
+                    drawRect(
+                        Brush.verticalGradient(0f to Color.Transparent, 0.08f to Color.Black, 0.85f to Color.Black, 1f to Color.Transparent),
+                        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
+                    )
+                }
+        ) {
+            itemsIndexed(lines) { i, line ->
+                val active = i == current
+                val passed = i < current
+                val alpha by animateFloatAsState(if (active) 1f else if (passed) 0.45f else 0.6f, tween(300), label = "a")
+                val c by animateColorAsState(if (active) Color.White else Wave.TextPrimary, label = "c")
+                Text(
+                    line.text.ifBlank { "♪" },
+                    style = MaterialTheme.typography.headlineSmall.copy(lineHeight = 34.sp),
+                    fontWeight = FontWeight.ExtraBold,
+                    color = c,
+                    modifier = Modifier.fillMaxWidth().graphicsLayer { this.alpha = alpha }.clickable { onSeek(line.timeMs) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun SleepTimerButton(onClick: () -> Unit) {
+    val app = OwnWaveApp.instance
+    val timer by app.player.sleepTimer.collectAsState()
+    val remaining by produceState<String?>(null, timer) {
+        while (true) {
+            value = when (val t = timer) {
+                is SleepTimer.At -> ((t.endsAtMs - System.currentTimeMillis()) / 60_000 + 1).coerceAtLeast(1).let { "${it}m" }
+                SleepTimer.EndOfTrack -> "end"
+                null -> null
+            }
+            if (timer !is SleepTimer.At) break
+            delay(15_000)
+        }
+    }
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onClick).padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Rounded.Bedtime, "Sleep timer", tint = if (timer != null) Wave.Cyan else Wave.TextPrimary)
+        remaining?.let {
+            Spacer(Modifier.width(4.dp))
+            Text(it, style = MaterialTheme.typography.labelMedium, color = Wave.Cyan)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SleepTimerSheet(onDismiss: () -> Unit) {
+    val app = OwnWaveApp.instance
+    val timer by app.player.sleepTimer.collectAsState()
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Wave.Surface) {
+        Column(Modifier.navigationBarsPadding().padding(bottom = 12.dp)) {
+            Text("Sleep timer", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            Text(
+                "Music fades out and pauses.", style = MaterialTheme.typography.bodySmall, color = Wave.TextSecondary,
+                modifier = Modifier.padding(horizontal = 20.dp)
+            )
+            Spacer(Modifier.height(8.dp))
+            listOf(5, 15, 30, 45, 60, 90).forEach { m ->
+                SheetOption("$m minutes", false) { app.player.setSleepTimer(m); onDismiss() }
+            }
+            SheetOption("End of this song", timer == SleepTimer.EndOfTrack) { app.player.sleepAtEndOfTrack(); onDismiss() }
+            if (timer != null) SheetOption("Turn off timer", false, Color(0xFFFF6B6B)) { app.player.cancelSleepTimer(); onDismiss() }
+        }
+    }
+}
+
+@Composable
+private fun SheetOption(text: String, selected: Boolean, color: Color = Wave.TextPrimary, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text, style = MaterialTheme.typography.bodyLarge, color = if (selected) Wave.Cyan else color, modifier = Modifier.weight(1f))
+        if (selected) Icon(Icons.Rounded.Check, null, tint = Wave.Cyan)
+    }
+}

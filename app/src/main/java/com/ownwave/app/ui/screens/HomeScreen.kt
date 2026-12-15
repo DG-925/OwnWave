@@ -43,6 +43,9 @@ import androidx.compose.ui.unit.dp
 import com.ownwave.app.OwnWaveApp
 import com.ownwave.app.data.Album
 import com.ownwave.app.data.Artist
+import com.ownwave.app.data.Library
+import com.ownwave.app.data.Playlist
+import com.ownwave.app.ui.components.PlaylistArt
 import com.ownwave.app.data.Song
 import com.ownwave.app.ui.components.ArtistIcon
 import com.ownwave.app.ui.components.Artwork
@@ -60,6 +63,8 @@ fun HomeScreen(contentPadding: PaddingValues) {
     val recentIds by app.history.recent.collectAsState()
     val counts by app.history.playCounts.collectAsState()
     val scanning by app.music.scanning.collectAsState()
+    val playlists by app.playlists.playlists.collectAsState()
+    val liked by app.history.liked.collectAsState()
 
     val greeting = remember {
         when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
@@ -75,6 +80,14 @@ fun HomeScreen(contentPadding: PaddingValues) {
             .mapNotNull { library.albumsById[it] }
             .let { if (it.size < 6) (it + library.albums.shuffled().take(6)).distinctBy { a -> a.id } else it }
             .take(6)
+    }
+    // Quick-access tiles: Liked Songs, a couple of playlists, then recent albums.
+    val quickTiles = remember(recentAlbums, playlists, liked) {
+        buildList<@Composable (Modifier) -> Unit> {
+            if (liked.isNotEmpty()) add { m -> LikedTile(m) }
+            playlists.take(2).forEach { p -> add { m -> PlaylistTile(p, library, m) } }
+            recentAlbums.forEach { a -> add { m -> QuickTile(a, m) } }
+        }.take(6)
     }
     val newlyAdded = remember(library) {
         library.albums.sortedByDescending { a -> a.songs.maxOf { it.dateAdded } }.take(12)
@@ -121,12 +134,12 @@ fun HomeScreen(contentPadding: PaddingValues) {
             }
         }
 
-        if (recentAlbums.isNotEmpty()) {
+        if (quickTiles.isNotEmpty()) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    recentAlbums.chunked(2).forEach { pair ->
+                    quickTiles.chunked(2).forEach { pair ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            pair.forEach { QuickTile(it, Modifier.weight(1f)) }
+                            pair.forEach { it(Modifier.weight(1f)) }
                             if (pair.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
@@ -175,6 +188,36 @@ private fun ActionPill(text: String, icon: androidx.compose.ui.graphics.vector.I
         Spacer(Modifier.width(10.dp))
         Text(text, style = MaterialTheme.typography.labelLarge)
     }
+}
+
+@Composable
+private fun TileShell(modifier: Modifier, onClick: () -> Unit, art: @Composable (Modifier) -> Unit, title: String) {
+    Row(
+        modifier.height(56.dp).clip(RoundedCornerShape(8.dp)).background(Wave.SurfaceHigh).clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        art(Modifier.size(56.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(title, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(end = 8.dp))
+    }
+}
+
+@Composable
+private fun LikedTile(modifier: Modifier) {
+    val nav = LocalNavigator.current
+    TileShell(modifier, { nav.openLiked() }, { m ->
+        Box(m.background(Wave.brush, RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp)), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.Favorite, null, tint = Color.White, modifier = Modifier.size(22.dp))
+        }
+    }, "Liked Songs")
+}
+
+@Composable
+private fun PlaylistTile(p: Playlist, library: Library, modifier: Modifier) {
+    val nav = LocalNavigator.current
+    TileShell(modifier, { nav.openPlaylist(p.id) }, { m ->
+        PlaylistArt(p, library, m, RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp), 56.dp)
+    }, p.name)
 }
 
 @Composable

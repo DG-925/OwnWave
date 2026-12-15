@@ -133,7 +133,7 @@ fun rememberArtColor(art: ArtKey?, fallback: Color = Color(0xFF2A2152)): Color {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NowPlayingScreen(song: Song, onClose: () -> Unit) {
+fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean = false) {
     val app = OwnWaveApp.instance
     val nav = LocalNavigator.current
     val state by app.player.state.collectAsState()
@@ -143,6 +143,8 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit) {
     val density = LocalDensity.current
     val color = rememberArtColor(song.art)
     var showQueue by remember { mutableStateOf(false) }
+    var showLyrics by remember { mutableStateOf(startWithLyrics) }
+    var showSleep by remember { mutableStateOf(false) }
 
     BackHandler(onBack = onClose)
 
@@ -293,13 +295,30 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit) {
                 }
             }
 
-            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.End) {
+            Row(
+                Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SleepTimerButton { showSleep = true }
+                Spacer(Modifier.width(8.dp))
+                LyricsPill(song, state.isPlaying, Modifier.weight(1f)) { showLyrics = true }
+                Spacer(Modifier.width(8.dp))
                 IconButton(onClick = { showQueue = true }) {
                     Icon(Icons.AutoMirrored.Rounded.QueueMusic, "Queue")
                 }
             }
         }
     }
+
+    androidx.compose.animation.AnimatedVisibility(
+        visible = showLyrics,
+        enter = androidx.compose.animation.slideInVertically { it } + fadeIn(),
+        exit = androidx.compose.animation.slideOutVertically { it } + fadeOut(),
+    ) {
+        LyricsView(song, state.isPlaying, color) { showLyrics = false }
+    }
+
+    if (showSleep) SleepTimerSheet { showSleep = false }
 
     if (showQueue) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)

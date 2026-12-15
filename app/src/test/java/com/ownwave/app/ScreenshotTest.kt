@@ -28,6 +28,9 @@ import com.ownwave.app.data.Library
 import com.ownwave.app.data.Song
 import com.ownwave.app.playback.PlaybackState
 import com.ownwave.app.ui.components.LocalArtPreview
+import com.ownwave.app.ui.screens.LocalLyricsPreview
+import com.ownwave.app.data.LyricLine
+import com.ownwave.app.data.Lyrics
 import com.ownwave.app.ui.theme.OwnWaveTheme
 import com.ownwave.app.ui.theme.Wave
 import org.junit.Before
@@ -68,6 +71,11 @@ class ScreenshotTest {
         listOf(sampleLibrary.songs[0], sampleLibrary.songs[5], now, sampleLibrary.songs[17]).forEach {
             if (!app.history.isLiked(it.id)) app.history.toggleLike(it.id)
         }
+        if (app.playlists.playlists.value.isEmpty()) {
+            app.playlists.create("Late Night Drive", sampleLibrary.songs.filterIndexed { i, _ -> i % 3 == 0 }.map { it.id })
+            app.playlists.create("Focus Flow", sampleLibrary.albums.flatMap { it.songs.take(1) }.map { it.id })
+            app.playlists.create("Sunday Morning", sampleLibrary.albums[2].songs.map { it.id })
+        }
         sampleLibrary.albums.reversed().forEach { app.history.recordPlay(it.songs.first().id) }
         repeat(3) { app.history.recordPlay(sampleLibrary.songs[9].id) }
     }
@@ -75,7 +83,7 @@ class ScreenshotTest {
     private fun show(content: @androidx.compose.runtime.Composable () -> Unit) {
         compose.setContent {
             OwnWaveTheme {
-                CompositionLocalProvider(LocalArtPreview provides ::art) {
+                CompositionLocalProvider(LocalArtPreview provides ::art, LocalLyricsPreview provides { sampleLyrics }) {
                     Box(Modifier.fillMaxSize().background(Wave.Background)) { content() }
                 }
             }
@@ -95,7 +103,12 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(800)
         shot("05_search_results")
     }
-    @Test fun f_library() { show { OwnWaveRoot(Routes.LIBRARY) }; shot("06_library_songs") }
+    @Test fun f_library() {
+        show { OwnWaveRoot(Routes.LIBRARY) }
+        compose.onNodeWithText("Songs").performClick()
+        compose.mainClock.advanceTimeBy(800)
+        shot("06_library_songs")
+    }
     @Test fun g_libraryAlbums() {
         show { OwnWaveRoot(Routes.LIBRARY) }
         compose.onNodeWithText("Albums").performClick()
@@ -111,6 +124,12 @@ class ScreenshotTest {
     @Test fun i_album() { show { OwnWaveRoot("album/${sampleLibrary.albums[0].id}") }; shot("09_album") }
     @Test fun j_artist() { show { OwnWaveRoot("artist/${sampleLibrary.albums[2].artist}") }; shot("10_artist") }
     @Test fun k_liked() { show { OwnWaveRoot(Routes.LIKED) }; shot("11_liked_songs") }
+    @Test fun m_libraryPlaylists() { show { OwnWaveRoot(Routes.LIBRARY) }; shot("13_library_playlists") }
+    @Test fun n_playlist() {
+        val id = OwnWaveApp.instance.playlists.playlists.value.last().id
+        show { OwnWaveRoot("playlist/$id") }; shot("14_playlist")
+    }
+    @Test fun o_lyrics() { show { OwnWaveRoot(startNowPlaying = true, startLyrics = true) }; shot("15_lyrics") }
     @Test fun l_settings() { show { OwnWaveRoot(Routes.SETTINGS) }; shot("12_settings") }
 
     // ---------------- sample data ----------------
@@ -157,6 +176,16 @@ class ScreenshotTest {
             }.sortedBy { it.name }
             Library(songs.sortedBy { it.title }, albums.sortedBy { it.title }, artists, loaded = true)
         }
+
+        val sampleLyrics: Lyrics = Lyrics.Synced(
+            listOf(
+                "City lights are bleeding through the rain", "I keep your number but I never call",
+                "Neon signs that spell out your name", "Painted shadows dancing on the wall",
+                "And we were running, running out of time", "Under the static of a midnight sky",
+                "Hold on, hold on", "Neon rain is falling down tonight", "Wash away the reasons why we fight",
+                "Hold on, hold on", "", "Every color fading into one",
+            ).mapIndexed { i, s -> LyricLine(60_000L + i * 4_500L, s) }
+        )
 
         private val cache = HashMap<Long, ImageBitmap>()
 

@@ -10,6 +10,8 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.MoreExecutors
 import com.ownwave.app.data.Song
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,6 +40,8 @@ class PlayerConnection(
     private val pending = ArrayList<(MediaController) -> Unit>()
     private var connecting = false
 
+    private var lastRecorded: Long? = null
+
     private val _state = MutableStateFlow(PlaybackState())
     val state: StateFlow<PlaybackState> = _state.asStateFlow()
 
@@ -52,8 +56,16 @@ class PlayerConnection(
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             publish(player)
-            if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) {
-                player.currentMediaItem?.mediaId?.toLongOrNull()?.let { history.recordPlay(it) }
+            // Count a play once a song actually starts (not when a queue is merely restored).
+            if (player.isPlaying) {
+                val id = player.currentMediaItem?.mediaId?.toLongOrNull()
+                if (id != null && id != lastRecorded) {
+                    lastRecorded = id
+                    history.recordPlay(id)
+                }
+            }
+            if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) && player.currentMediaItem?.mediaId?.toLongOrNull() != lastRecorded) {
+                lastRecorded = null
             }
             if (events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_TIMELINE_CHANGED, Player.EVENT_IS_PLAYING_CHANGED)) {
                 saveQueue(player)
@@ -164,12 +176,72 @@ class PlayerConnection(
         }
     }
 
+    // ---- sleep timer ----
+
+    private val _sleep = MutableStateFlow<SleepTimer?>(null)
+    val sleepTimer: StateFlow<SleepTimer?> = _sleep.asStateFlow()
+    private var sleepJob: Job? = null
+
+    fun setSleepTimer(minutes: Int) {
+        cancelSleepTimer()
+        val endsAt = System.currentTimeMillis() + minutes * 60_000L
+        _sleep.value = SleepTimer.At(endsAt)
+        sleepJob = scope.launch {
+            delay(minutes * 60_000L - FADE_MS)
+            fadeOutAndPause()
+        }
+    }
+
+    fun sleepAtEndOfTrack() {
+        cancelSleepTimer()
+        _sleep.value = SleepTimer.EndOfTrack
+        sleepJob = scope.launch {
+            val startId = _state.value.currentId
+            while (true) {
+                val c = controller ?: break
+                if (c.currentMediaItem?.mediaId?.toLongOrNull() != startId) { c.pause(); break }
+                val remaining = c.duration - c.currentPosition
+                if (c.duration > 0 && remaining <= 300) { c.pause(); c.seekToNextMediaItem(); break }
+                delay(if (c.duration > 0) (remaining - 300).coerceIn(50, 1000) else 1000)
+            }
+            _sleep.value = null
+        }
+    }
+
+    fun cancelSleepTimer() {
+        sleepJob?.cancel()
+        sleepJob = null
+        _sleep.value = null
+        controller?.volume = 1f
+    }
+
+    private suspend fun fadeOutAndPause() {
+        val c = controller
+        if (c != null) {
+            val steps = 20
+            for (i in steps downTo 0) {
+                c.volume = i / steps.toFloat()
+                delay(FADE_MS / steps)
+            }
+            c.pause()
+            c.volume = 1f
+        }
+        _sleep.value = null
+    }
+
     fun release() {
         controller?.removeListener(listener)
         controller?.release()
         controller = null
     }
 }
+
+sealed interface SleepTimer {
+    data class At(val endsAtMs: Long) : SleepTimer
+    data object EndOfTrack : SleepTimer
+}
+
+private const val FADE_MS = 8_000L
 
 fun Song.toMediaItem(): MediaItem = MediaItem.Builder()
     .setMediaId(id.toString())

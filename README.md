@@ -2,9 +2,9 @@
 
 A fast, good-looking offline music player for Android, built with Kotlin, Jetpack Compose and Media3.
 
-| Home | Now playing | Library | Album |
+| Home | Now playing | Lyrics | Playlist |
 |---|---|---|---|
-| ![](docs/screenshots/02_home.png) | ![](docs/screenshots/03_now_playing.png) | ![](docs/screenshots/07_library_albums.png) | ![](docs/screenshots/09_album.png) |
+| ![](docs/screenshots/02_home.png) | ![](docs/screenshots/03_now_playing.png) | ![](docs/screenshots/15_lyrics.png) | ![](docs/screenshots/14_playlist.png) |
 
 ## Features
 
@@ -13,6 +13,11 @@ A fast, good-looking offline music player for Android, built with Kotlin, Jetpac
   iTunes Search API (and Deezer as a fallback). Lookups are cached, and can be turned off in Settings.
 - Home with quick picks, *On repeat*, *Recently added* and *Your artists*; Search; Library (songs, albums, artists);
   album and artist pages; **Liked Songs**.
+- **Playlists**: create, rename, delete; add single songs or whole albums/artists; cover mosaics.
+- **Synced lyrics** from the free [LRCLIB](https://lrclib.net) API: live line under the controls and a
+  full-screen view that follows the song (tap a line to jump there). Cached for offline use.
+- **Sleep timer** (5–90 minutes or end of song) with a gentle fade-out.
+- Library sorting (title, artist, recently added, most played, year).
 - Full-screen player whose colors follow the album art; swipe the art to skip, swipe down to close; queue with
   remove/jump; shuffle and repeat.
 - Background playback with notification and lock-screen controls, headphone-unplug pause, audio focus.

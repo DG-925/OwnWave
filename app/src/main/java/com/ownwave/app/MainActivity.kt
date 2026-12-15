@@ -82,6 +82,8 @@ import com.ownwave.app.ui.screens.HomeScreen
 import com.ownwave.app.ui.screens.LibraryScreen
 import com.ownwave.app.ui.screens.LikedScreen
 import com.ownwave.app.ui.screens.NowPlayingScreen
+import com.ownwave.app.ui.screens.PlaylistScreen
+import com.ownwave.app.ui.components.AddToPlaylistSheet
 import com.ownwave.app.ui.screens.SearchScreen
 import com.ownwave.app.ui.screens.SettingsScreen
 import com.ownwave.app.ui.theme.OwnWaveTheme
@@ -142,16 +144,18 @@ internal object Routes {
     const val LIKED = "liked"
     const val ALBUM = "album/{id}"
     const val ARTIST = "artist/{name}"
+    const val PLAYLIST = "playlist/{id}"
 }
 
 @Composable
-internal fun OwnWaveRoot(startRoute: String = Routes.HOME, startNowPlaying: Boolean = false) {
+internal fun OwnWaveRoot(startRoute: String = Routes.HOME, startNowPlaying: Boolean = false, startLyrics: Boolean = false) {
     val app = OwnWaveApp.instance
     val nav = rememberNavController()
     var nowPlayingOpen by rememberSaveable { mutableStateOf(startNowPlaying) }
     val state by app.player.state.collectAsState()
     val library by app.music.library.collectAsState()
     val current = state.currentId?.let { library.songsById[it] }
+    var addToPlaylist by remember { mutableStateOf<List<Long>?>(null) }
 
     // Restore last session's queue once the library is ready.
     LaunchedEffect(library.loaded) {
@@ -164,7 +168,9 @@ internal fun OwnWaveRoot(startRoute: String = Routes.HOME, startNowPlaying: Bool
             override fun openArtist(name: String) { nowPlayingOpen = false; nav.navigate("artist/${android.net.Uri.encode(name)}") { launchSingleTop = true } }
             override fun openNowPlaying() { nowPlayingOpen = true }
             override fun openSettings() { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } }
-            override fun openLiked() { nav.navigate(Routes.LIKED) { launchSingleTop = true } }
+            override fun openLiked() { nowPlayingOpen = false; nav.navigate(Routes.LIKED) { launchSingleTop = true } }
+            override fun openPlaylist(id: Long) { nowPlayingOpen = false; nav.navigate("playlist/$id") { launchSingleTop = true } }
+            override fun addToPlaylist(songIds: List<Long>) { if (songIds.isNotEmpty()) addToPlaylist = songIds }
             override fun back() { nav.popBackStack() }
         }
     }
@@ -190,6 +196,9 @@ internal fun OwnWaveRoot(startRoute: String = Routes.HOME, startNowPlaying: Bool
                 composable(Routes.ALBUM, listOf(navArgument("id") { type = NavType.LongType })) {
                     AlbumScreen(it.arguments?.getLong("id") ?: -1, padding)
                 }
+                composable(Routes.PLAYLIST, listOf(navArgument("id") { type = NavType.LongType })) {
+                    PlaylistScreen(it.arguments?.getLong("id") ?: -1, padding)
+                }
                 composable(Routes.ARTIST, listOf(navArgument("name") { type = NavType.StringType })) {
                     ArtistScreen(it.arguments?.getString("name").orEmpty(), padding)
                 }
@@ -212,8 +221,10 @@ internal fun OwnWaveRoot(startRoute: String = Routes.HOME, startNowPlaying: Bool
                 enter = slideInVertically(tween(320)) { it } + fadeIn(tween(200)),
                 exit = slideOutVertically(tween(280)) { it } + fadeOut(tween(250)),
             ) {
-                current?.let { NowPlayingScreen(it, onClose = { nowPlayingOpen = false }) }
+                current?.let { NowPlayingScreen(it, onClose = { nowPlayingOpen = false }, startWithLyrics = startLyrics) }
             }
+
+            addToPlaylist?.let { ids -> AddToPlaylistSheet(ids) { addToPlaylist = null } }
         }
     }
 }

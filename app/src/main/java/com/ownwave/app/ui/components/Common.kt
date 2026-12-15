@@ -22,7 +22,9 @@ import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -57,6 +59,8 @@ interface Navigator {
     fun openNowPlaying()
     fun openSettings()
     fun openLiked()
+    fun openPlaylist(id: Long)
+    fun addToPlaylist(songIds: List<Long>)
     fun back()
 }
 
@@ -70,6 +74,7 @@ fun SongRow(
     modifier: Modifier = Modifier,
     showArt: Boolean = true,
     index: Int? = null,
+    playlistId: Long? = null,
 ) {
     Row(
         modifier
@@ -103,12 +108,12 @@ fun SongRow(
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }
-        SongMenuButton(song)
+        SongMenuButton(song, playlistId = playlistId)
     }
 }
 
 @Composable
-fun SongMenuButton(song: Song, tint: Color = Wave.TextSecondary) {
+fun SongMenuButton(song: Song, tint: Color = Wave.TextSecondary, playlistId: Long? = null) {
     val app = OwnWaveApp.instance
     val nav = LocalNavigator.current
     var open by remember { mutableStateOf(false) }
@@ -126,6 +131,12 @@ fun SongMenuButton(song: Song, tint: Color = Wave.TextSecondary) {
             val isLiked = song.id in liked
             MenuItem(if (isLiked) "Remove from Liked" else "Like", if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder) {
                 app.history.toggleLike(song.id); open = false
+            }
+            MenuItem("Add to playlist", Icons.Rounded.LibraryAdd) { open = false; nav.addToPlaylist(listOf(song.id)) }
+            if (playlistId != null) {
+                MenuItem("Remove from this playlist", Icons.Rounded.RemoveCircleOutline) {
+                    app.playlists.remove(playlistId, song.id); open = false
+                }
             }
             MenuItem("Play next", Icons.AutoMirrored.Rounded.QueueMusic) { app.player.playNext(song); open = false }
             MenuItem("Add to queue", Icons.AutoMirrored.Rounded.PlaylistAdd) { app.player.addToQueue(song); open = false }

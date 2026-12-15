@@ -6,7 +6,9 @@ import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.ownwave.app.data.ArtworkFetcher
+import com.ownwave.app.data.LyricsRepository
 import com.ownwave.app.data.MusicRepository
+import com.ownwave.app.data.PlaylistStore
 import com.ownwave.app.data.OnlineArtwork
 import com.ownwave.app.playback.PlaybackHistory
 import com.ownwave.app.playback.PlayerConnection
@@ -39,6 +41,8 @@ class OwnWaveApp : Application(), ImageLoaderFactory {
     val history by lazy { PlaybackHistory(this) }
     val player by lazy { PlayerConnection(this, appScope, history) }
     val updates by lazy { UpdateManager(this, http) }
+    val playlists by lazy { PlaylistStore(this, appScope) }
+    val lyrics by lazy { LyricsRepository(this, http) }
 
     override fun onCreate() {
         super.onCreate()
