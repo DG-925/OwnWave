@@ -13,7 +13,19 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 @Immutable
-data class LyricLine(val timeMs: Long, val text: String)
+data class LyricLine(
+    val timeMs: Long,
+    val text: String,
+    /** Exact word timings, when the lyrics have them ("enhanced" LRC). Empty otherwise. */
+    val words: List<LyricWord> = emptyList(),
+)
+
+@Immutable
+data class LyricWord(val startMs: Long, val text: String)
+
+/** A word of a line with when it starts and stops being sung. */
+@Immutable
+data class TimedWord(val text: String, val startMs: Long, val endMs: Long)
 
 @Immutable
 sealed interface Lyrics {
@@ -92,15 +104,54 @@ class LyricsRepository(context: Context, private val client: OkHttpClient) {
     companion object {
         private val tag = Regex("""\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?]""")
 
+        private val wordTag = Regex("""<(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?>""")
+
+        private fun ms(mm: String, ss: String, frac: String): Long {
+            val f = when (frac.length) { 0 -> 0; 1 -> frac.toInt() * 100; 2 -> frac.toInt() * 10; else -> frac.take(3).toInt() }
+            return mm.toLong() * 60_000 + ss.toLong() * 1000 + f
+        }
+
         fun parseLrc(lrc: String): List<LyricLine> = lrc.lineSequence().flatMap { line ->
             val stamps = tag.findAll(line).toList()
             if (stamps.isEmpty()) return@flatMap emptySequence()
-            val text = line.substring(stamps.last().range.last + 1).trim()
+            val raw = line.substring(stamps.last().range.last + 1)
+            // "enhanced" LRC: <mm:ss.xx> before each word
+            val tags = wordTag.findAll(raw).toList()
+            val words = tags.mapIndexedNotNull { k, m ->
+                val (mm, ss, frac) = m.destructured
+                val end = tags.getOrNull(k + 1)?.range?.first ?: raw.length
+                val w = raw.substring(m.range.last + 1, end).trim()
+                if (w.isEmpty()) null else LyricWord(ms(mm, ss, frac), w)
+            }
+            val text = (if (tags.isEmpty()) raw else raw.replace(wordTag, "")).trim().replace(Regex("\\s+"), " ")
             stamps.asSequence().map { m ->
                 val (mm, ss, frac) = m.destructured
-                val ms = when (frac.length) { 0 -> 0; 1 -> frac.toInt() * 100; 2 -> frac.toInt() * 10; else -> frac.take(3).toInt() }
-                LyricLine(mm.toLong() * 60_000 + ss.toLong() * 1000 + ms, text)
+                LyricLine(ms(mm, ss, frac), text, if (stamps.size == 1) words else emptyList())
             }
         }.sortedBy { it.timeMs }.toList()
+
+        /**
+         * When each word of line [i] is sung. Uses the exact timings when the lyrics have them;
+         * otherwise spreads the line's time over its words by length (a natural-looking estimate).
+         */
+        fun timedWords(lines: List<LyricLine>, i: Int): List<TimedWord> {
+            val line = lines.getOrNull(i) ?: return emptyList()
+            val nextStart = lines.getOrNull(i + 1)?.timeMs ?: (line.timeMs + 5_000)
+            if (line.words.isNotEmpty()) {
+                return line.words.mapIndexed { k, w ->
+                    TimedWord(w.text, w.startMs, line.words.getOrNull(k + 1)?.startMs ?: nextStart)
+                }
+            }
+            val tokens = line.text.split(' ').filter { it.isNotBlank() }
+            if (tokens.isEmpty()) return emptyList()
+            val chars = tokens.sumOf { it.length + 1 }
+            // singing usually ends before a long pause: cap the time a line takes
+            val span = minOf(nextStart - line.timeMs, chars * 85L + 500).coerceAtLeast(300)
+            var t = line.timeMs.toDouble()
+            return tokens.map { w ->
+                val d = span * (w.length + 1).toDouble() / chars
+                TimedWord(w, t.toLong(), (t + d).toLong()).also { t += d }
+            }
+        }
     }
 }

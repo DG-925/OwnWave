@@ -98,6 +98,25 @@ class LogicTest {
         )
     }
 
+    @Test fun parsesWordTimings() {
+        val l = LyricsRepository.parseLrc("[00:10.00]<00:10.00>Hold <00:10.50>on, <00:11.20>hold <00:11.60>on\n[00:13.00]Next line")
+        assertEquals("Hold on, hold on", l[0].text)
+        assertEquals(listOf(10_000L, 10_500L, 11_200L, 11_600L), l[0].words.map { it.startMs })
+        val words = LyricsRepository.timedWords(l, 0)
+        assertEquals(listOf("Hold", "on,", "hold", "on"), words.map { it.text })
+        assertEquals(13_000L, words.last().endMs) // last word runs to the next line
+    }
+
+    @Test fun estimatesWordTimings() {
+        val l = listOf(LyricLine(1_000, "a bb cccc"), LyricLine(60_000, "after a long pause"))
+        val w = LyricsRepository.timedWords(l, 0)
+        assertEquals(3, w.size)
+        assertEquals(1_000L, w[0].startMs)
+        assertTrue("words follow each other", w.zipWithNext().all { (a, b) -> a.endMs <= b.startMs + 1 })
+        assertTrue("longer words take longer", (w[2].endMs - w[2].startMs) > (w[0].endMs - w[0].startMs))
+        assertTrue("a long pause isn't stretched over", w.last().endMs < 5_000)
+    }
+
     @Test fun findsCurrentLine() {
         val lines = listOf(LyricLine(1000, "a"), LyricLine(5000, "b"), LyricLine(9000, "c"))
         assertEquals(-1, currentLineIndex(lines, 0))

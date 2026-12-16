@@ -199,7 +199,7 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean =
                 }
             }
     ) {
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to lerp(color, Color.Black, 0.05f), 0.75f to Wave.Background)))
+        com.ownwave.app.ui.components.MovingBackdrop(song.art, state.isPlaying, color, Modifier.matchParentSize(), dark = 0.35f)
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally

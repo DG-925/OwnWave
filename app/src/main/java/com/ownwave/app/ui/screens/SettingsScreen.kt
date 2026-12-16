@@ -26,6 +26,8 @@ import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -127,6 +129,17 @@ fun SettingsScreen(contentPadding: PaddingValues) {
         SettingRow(Icons.Rounded.Lyrics, "Lyrics on lock screen", "Show the current lyric line in the music notification and on the lock screen", trailing = {
             Switch(lockLyrics, { lockLyrics = it; app.settings.edit().putBoolean("lyrics_notification", it).apply() }, colors = switchColors())
         }) { lockLyrics = !lockLyrics; app.settings.edit().putBoolean("lyrics_notification", lockLyrics).apply() }
+
+        var karaoke by remember { mutableStateOf(app.settings.getBoolean("karaoke", true)) }
+        SettingRow(Icons.Rounded.Mic, "Karaoke lyrics", "Light up the current line word by word in the lyrics view", trailing = {
+            Switch(karaoke, { karaoke = it; app.settings.edit().putBoolean("karaoke", it).apply() }, colors = switchColors())
+        }) { karaoke = !karaoke; app.settings.edit().putBoolean("karaoke", karaoke).apply() }
+
+        Group("Look")
+        var moving by remember { mutableStateOf(app.settings.getBoolean("moving_background", true)) }
+        SettingRow(Icons.Rounded.Animation, "Moving background", "A slowly drifting, blurred cover behind the player and lyrics (Android 12+)", trailing = {
+            Switch(moving, { moving = it; app.settings.edit().putBoolean("moving_background", it).apply() }, colors = switchColors())
+        }) { moving = !moving; app.settings.edit().putBoolean("moving_background", moving).apply() }
 
         Group("Sound")
         SettingRow(Icons.Rounded.GraphicEq, "Equalizer", "Bass boost and sound presets") { nav.openEqualizer() }

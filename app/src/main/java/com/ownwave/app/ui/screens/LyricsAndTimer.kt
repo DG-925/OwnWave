@@ -65,6 +65,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ownwave.app.OwnWaveApp
 import com.ownwave.app.data.LyricLine
+import com.ownwave.app.data.LyricsRepository
+import com.ownwave.app.data.TimedWord
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import com.ownwave.app.data.Lyrics
 import com.ownwave.app.data.Song
 import com.ownwave.app.playback.SleepTimer
@@ -130,7 +135,7 @@ fun LyricsView(song: Song, isPlaying: Boolean, color: Color, onClose: () -> Unit
     val lyrics = rememberLyrics(song)
     BackHandler(onBack = onClose)
     Box(Modifier.fillMaxSize().background(Wave.Background)) {
-        com.ownwave.app.ui.components.ArtBackdrop(song.art, Modifier.matchParentSize(), dim = 0.6f)
+        com.ownwave.app.ui.components.MovingBackdrop(song.art, isPlaying, rememberArtColor(song.art), Modifier.matchParentSize(), dark = 0.62f)
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, "Close", modifier = Modifier.size(32.dp)) }
@@ -158,7 +163,9 @@ fun LyricsView(song: Song, isPlaying: Boolean, color: Color, onClose: () -> Unit
 
 @Composable
 private fun SyncedLyrics(song: Song, lines: List<LyricLine>, isPlaying: Boolean, onSeek: (Long) -> Unit) {
-    val position by rememberPlaybackPosition(isPlaying, song.id, 150)
+    val karaoke = remember { OwnWaveApp.instance.settings.getBoolean("karaoke", true) }
+    // fast updates only while this screen is open, so the word fill looks smooth
+    val position by rememberPlaybackPosition(isPlaying, song.id, if (karaoke) 60 else 150)
     val current = currentLineIndex(lines, position)
     val listState = rememberLazyListState()
     val density = LocalDensity.current
@@ -187,15 +194,41 @@ private fun SyncedLyrics(song: Song, lines: List<LyricLine>, isPlaying: Boolean,
                 val passed = i < current
                 val alpha by animateFloatAsState(if (active) 1f else if (passed) 0.45f else 0.6f, tween(300), label = "a")
                 val c by animateColorAsState(if (active) Color.White else Wave.TextPrimary, label = "c")
-                Text(
-                    line.text.ifBlank { "♪" },
-                    style = MaterialTheme.typography.headlineSmall.copy(lineHeight = 34.sp),
-                    fontWeight = FontWeight.ExtraBold,
-                    color = c,
-                    modifier = Modifier.fillMaxWidth().graphicsLayer { this.alpha = alpha }.clickable { onSeek(line.timeMs) }
-                )
+                val words = remember(lines, i) { if (karaoke) LyricsRepository.timedWords(lines, i) else emptyList() }
+                if (active && words.isNotEmpty()) {
+                    // karaoke: sung words bright, the word being sung fades in, the rest waits dimmed
+                    Text(
+                        karaokeText(words, position),
+                        style = MaterialTheme.typography.headlineSmall.copy(lineHeight = 34.sp),
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.fillMaxWidth().clickable { onSeek(line.timeMs) }
+                    )
+                } else {
+                    Text(
+                        line.text.ifBlank { "♪" },
+                        style = MaterialTheme.typography.headlineSmall.copy(lineHeight = 34.sp),
+                        fontWeight = FontWeight.ExtraBold,
+                        color = c,
+                        modifier = Modifier.fillMaxWidth().graphicsLayer { this.alpha = alpha }.clickable { onSeek(line.timeMs) }
+                    )
+                }
             }
         }
+    }
+}
+
+private val Unsung = Color.White.copy(alpha = 0.38f)
+
+/** Builds the current line with each word coloured by how far it has been sung. */
+fun karaokeText(words: List<TimedWord>, positionMs: Long) = buildAnnotatedString {
+    words.forEachIndexed { k, w ->
+        val progress = when {
+            positionMs >= w.endMs -> 1f
+            positionMs <= w.startMs -> 0f
+            else -> (positionMs - w.startMs).toFloat() / (w.endMs - w.startMs).coerceAtLeast(1)
+        }
+        withStyle(SpanStyle(color = lerp(Unsung, Color.White, progress))) { append(w.text) }
+        if (k < words.lastIndex) append(" ")
     }
 }
 

@@ -126,5 +126,48 @@ fun ArtBackdrop(art: ArtKey?, modifier: Modifier = Modifier, dim: Float = 0.45f)
     }
 }
 
+/**
+ * A big blurred copy of the cover that slowly drifts, turns and breathes behind the player
+ * (only while playing). Only the layer's position changes per frame, so the blur itself isn't
+ * redone every frame. Before Android 12 (no blur) or when turned off, it's a plain colour fade.
+ */
+@Composable
+fun MovingBackdrop(art: ArtKey?, playing: Boolean, base: Color, modifier: Modifier = Modifier, dark: Float = 0.5f) {
+    val app = com.ownwave.app.OwnWaveApp.instance
+    val enabled = remember { app.settings.getBoolean("moving_background", true) }
+    val canBlur = android.os.Build.VERSION.SDK_INT >= 31
+    Box(modifier.clipToBounds().background(Wave.Background)) {
+        if (enabled && canBlur && art != null) {
+            val angle = rememberSpin(playing, 48_000)
+            Artwork(
+                art,
+                Modifier.fillMaxSize()
+                    .graphicsLayer {
+                        val r = Math.toRadians(angle.toDouble())
+                        val breathe = 1.75f + 0.12f * kotlin.math.sin(r * 2).toFloat()
+                        scaleX = breathe; scaleY = breathe
+                        translationX = (kotlin.math.cos(r) * size.width * 0.12f).toFloat()
+                        translationY = (kotlin.math.sin(r) * size.height * 0.06f).toFloat()
+                        rotationZ = angle * 0.25f
+                    }
+                    .blur(70.dp, BlurredEdgeTreatment.Rectangle),
+                RectangleShape, sizeHint = 200.dp, showIcon = false,
+            )
+            // darken so white text always reads, fading into the app background at the bottom
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = dark * 0.55f),
+                        0.55f to Color.Black.copy(alpha = dark),
+                        1f to Wave.Background,
+                    )
+                )
+            )
+        } else {
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to androidx.compose.ui.graphics.lerp(base, Color.Black, 0.05f), 0.75f to Wave.Background)))
+        }
+    }
+}
+
 /** Screenshot tests provide artwork synchronously through this. */
 val LocalArtPreview = staticCompositionLocalOf<((ArtKey) -> ImageBitmap?)?> { null }

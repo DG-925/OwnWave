@@ -28,6 +28,7 @@ A fast, good-looking offline music player for Android, built with Kotlin, Jetpac
 - **Playlists**: create, rename, delete; add single songs or whole albums/artists; cover mosaics.
 - **Synced lyrics** from the free [LRCLIB](https://lrclib.net) API: live line under the controls and a
   full-screen view that follows the song (tap a line to jump there). Cached for offline use.
+- **Karaoke lyrics** (word-by-word highlighting) and a **moving, blurred cover background** behind the player.
 - **Sleep timer** (5–90 minutes or end of song) with a gentle fade-out.
 - Library sorting (title, artist, recently added, most played, year).
 - Full-screen player whose colors follow the album art; swipe the art to skip, swipe down to close; queue with
