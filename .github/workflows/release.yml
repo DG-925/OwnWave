@@ -70,8 +70,9 @@ jobs:
           make_latest: true
           body: |
             ## What's new
-            - **Karaoke lyrics**: in the lyrics view, the current line lights up word by word as it's sung (exact word timing when the lyrics have it, otherwise a natural estimate). Settings → Karaoke lyrics
-            - **Moving background**: a big, blurred copy of the cover slowly drifts behind the player and the lyrics, and pauses with the music (Android 12+). Settings → Moving background
+            - **Reorder All Songs**: hold a song and drag it (or ⋮ → Move up / Move down) to put All Songs in your own order. ⋮ → Reset to A–Z goes back. The Library's Songs tab has a matching "Your order" sort
+            - Untagged files named "Artist - Title" now show the right artist instead of "Unknown artist"
+            - Also in this update (from 1.9.0): karaoke lyrics, word by word, and a moving blurred cover background behind the player
 
             **Install:** download the APK below and open it on your phone (Android 8.0+).
             If you already have Own Wave, it will offer this update itself.

@@ -98,8 +98,14 @@ class MusicRepository(private val context: Context, private val scope: Coroutine
                 val iPath = c.getColumnIndexOrThrow(projection.last())
                 while (c.moveToNext()) {
                     val rawTitle = c.getString(iTitle)
-                    val title = if (isUnknown(rawTitle)) c.getString(iName)?.substringBeforeLast('.') ?: "Unknown" else rawTitle
-                    val artist = c.getString(iArtist).let { if (isUnknown(it)) "Unknown artist" else it }
+                    var title = if (isUnknown(rawTitle)) c.getString(iName)?.substringBeforeLast('.') ?: "Unknown" else rawTitle
+                    var artist = c.getString(iArtist).let { if (isUnknown(it)) "Unknown artist" else it }
+                    // untagged files are often named "Artist - Title": use that instead of "Unknown artist"
+                    if (artist == "Unknown artist" && " - " in title) {
+                        val a = title.substringBefore(" - ").trim()
+                        val t = title.substringAfter(" - ").trim()
+                        if (a.isNotEmpty() && t.isNotEmpty() && a.length <= 60) { artist = a; title = t }
+                    }
                     val album = c.getString(iAlbum).let { if (isUnknown(it)) "Unknown album" else it }
                     songs += Song(
                         id = c.getLong(iId),

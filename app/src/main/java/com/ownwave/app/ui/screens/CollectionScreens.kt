@@ -183,11 +183,25 @@ fun LikedScreen(contentPadding: PaddingValues) {
 
 @Composable
 fun AllSongsScreen(contentPadding: PaddingValues) {
-    val library by OwnWaveApp.instance.music.library.collectAsState()
+    val app = OwnWaveApp.instance
+    val library by app.music.library.collectAsState()
+    val order by app.songOrder.order.collectAsState()
+    val songs = remember(library, order) { app.songOrder.apply(library.songs, order) }
+    val currentSongs by rememberUpdatedState(songs)
     CollectionScreen(
         title = "All Songs",
-        subtitle = "${plural(library.songs.size, "song")}, ${formatDuration(library.songs.sumOf { it.durationMs })}",
-        songs = library.songs, numbered = false, contentPadding = contentPadding, color = Color(0xFF3B3B3B),
+        subtitle = "${plural(library.songs.size, "song")}, ${formatDuration(library.songs.sumOf { it.durationMs })}" +
+            if (order.isNotEmpty()) " • your order" else " • A–Z",
+        songs = songs, numbered = false, contentPadding = contentPadding, color = Color(0xFF3B3B3B),
+        actions = if (order.isNotEmpty()) listOf(MenuAction("Reset to A–Z", Icons.Rounded.Refresh) { app.songOrder.reset() }) else emptyList(),
+        edit = remember {
+            EditOps(
+                onMove = { f, t -> app.songOrder.move(currentSongs, f, t) },
+                onRemove = null, // removing from All Songs would mean deleting the file: use ⋮ → Delete from phone
+                onUndo = { _, _ -> },
+                removedText = "",
+            )
+        },
         headerArt = { m ->
             Box(m.background(Wave.greyGradient, RoundedCornerShape(12.dp)).glass(RoundedCornerShape(12.dp), 0.02f), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.LibraryMusic, null, tint = Color.White, modifier = Modifier.size(84.dp))
@@ -342,7 +356,8 @@ private fun BackButton(modifier: Modifier = Modifier) {
 /** Lets a list be rearranged (hold and drag) and trimmed (swipe left, with Undo). */
 class EditOps(
     val onMove: (from: Int, to: Int) -> Unit,
-    val onRemove: (index: Int, song: Song) -> Unit,
+    /** null = no swipe-to-remove on this list. */
+    val onRemove: ((index: Int, song: Song) -> Unit)?,
     val onUndo: (index: Int, song: Song) -> Unit,
     val removedText: String,
 )
@@ -432,7 +447,7 @@ private fun CollectionScreen(
                     }
                     if (edit != null && songs.size > 1) {
                         Text(
-                            "Hold a song to move it · swipe left to remove",
+                            if (edit.onRemove != null) "Hold a song to move it · swipe left to remove" else "Hold a song and drag it to change the order",
                             style = MaterialTheme.typography.labelSmall, color = Wave.TextSecondary,
                             modifier = Modifier.padding(start = 18.dp, bottom = 4.dp)
                         )
@@ -457,7 +472,7 @@ private fun CollectionScreen(
                         val dismiss = rememberSwipeToDismissBoxState(confirmValueChange = { v ->
                             if (v == SwipeToDismissBoxValue.EndToStart) {
                                 val idx = currentSongs.indexOfFirst { it.id == s.id }
-                                edit.onRemove(idx, s)
+                                edit.onRemove?.invoke(idx, s)
                                 scope.launch {
                                     val r = snackbar.showSnackbar(edit.removedText, actionLabel = "Undo", duration = SnackbarDuration.Short)
                                     if (r == SnackbarResult.ActionPerformed) edit.onUndo(idx, s)
@@ -468,6 +483,7 @@ private fun CollectionScreen(
                         SwipeToDismissBox(
                             state = dismiss,
                             enableDismissFromStartToEnd = false,
+                            gesturesEnabled = edit.onRemove != null,
                             backgroundContent = {
                                 Box(
                                     Modifier.fillMaxSize().background(Wave.Danger).padding(end = 24.dp),

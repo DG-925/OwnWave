@@ -12,6 +12,7 @@ import com.ownwave.app.data.PlaylistStore
 import com.ownwave.app.data.PlaylistImporter
 import com.ownwave.app.data.SongDeleter
 import com.ownwave.app.data.CoverStore
+import com.ownwave.app.data.SongOrder
 import kotlinx.coroutines.launch
 import com.ownwave.app.data.Song
 import com.ownwave.app.playback.AudioEffects
@@ -52,6 +53,7 @@ class OwnWaveApp : Application(), ImageLoaderFactory {
     val importer by lazy { PlaylistImporter(http) }
     val deleter by lazy { SongDeleter(this) }
     val covers by lazy { CoverStore(this) }
+    val songOrder by lazy { SongOrder(this) }
 
     /** Clean up everywhere once song files are gone. */
     fun forgetSongs(ids: Set<Long>) {

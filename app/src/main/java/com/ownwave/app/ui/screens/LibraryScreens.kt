@@ -32,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Link
@@ -210,7 +211,7 @@ private fun BrowseGrid(albums: List<Album>) {
 
 private enum class LibTab(val label: String) { Playlists("Playlists"), Songs("Songs"), Albums("Albums"), Artists("Artists"), Folders("Folders") }
 
-private enum class SongSort(val label: String) { Title("Title"), Artist("Artist"), Added("Recently added"), Plays("Most played") }
+private enum class SongSort(val label: String) { Title("Title"), Custom("Your order"), Artist("Artist"), Added("Recently added"), Plays("Most played") }
 private enum class AlbumSort(val label: String) { Title("Title"), Artist("Artist"), Year("Year"), Added("Recently added") }
 
 @Composable
@@ -234,13 +235,22 @@ fun LibraryScreen(contentPadding: PaddingValues) {
         if (f >= 0 && t >= 0) app.playlists.movePlaylist(f, t)
     }
 
-    val songs = remember(library, songSort, counts) {
+    val customOrder by app.songOrder.order.collectAsState()
+    val songs = remember(library, songSort, counts, customOrder) {
         when (songSort) {
             SongSort.Title -> library.songs
+            SongSort.Custom -> app.songOrder.apply(library.songs, customOrder)
             SongSort.Artist -> library.songs.sortedWith(compareBy({ it.artist.lowercase() }, { it.album.lowercase() }, { it.track }))
             SongSort.Added -> library.songs.sortedByDescending { it.dateAdded }
             SongSort.Plays -> library.songs.sortedByDescending { counts[it.id] ?: 0 }
         }
+    }
+    val songListState = rememberLazyListState()
+    val currentSongList by rememberUpdatedState(songs)
+    val songReorder = rememberReorderableLazyListState(songListState) { from, to ->
+        val f = currentSongList.indexOfFirst { "s${it.id}" == from.key }
+        val t = currentSongList.indexOfFirst { "s${it.id}" == to.key }
+        if (f >= 0 && t >= 0) app.songOrder.move(currentSongList, f, t)
     }
     val albums = remember(library, albumSort) {
         when (albumSort) {
@@ -309,7 +319,7 @@ fun LibraryScreen(contentPadding: PaddingValues) {
                     )
                 }
             }
-            LibTab.Songs -> LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
+            LibTab.Songs -> LazyColumn(Modifier.fillMaxSize(), state = songListState, contentPadding = contentPadding) {
                 item {
                     val selection = LocalSelection.current
                     SideEffect { selection.visible = songs }
@@ -317,7 +327,8 @@ fun LibraryScreen(contentPadding: PaddingValues) {
                         SortRow(SongSort.entries, songSort, { it.label }) { songSort = it }
                         Spacer(Modifier.weight(1f))
                         Text(
-                            "Long-press to select", style = MaterialTheme.typography.labelSmall, color = Wave.TextSecondary,
+                            if (songSort == SongSort.Custom) "Hold & drag to reorder" else "Long-press to select",
+                            style = MaterialTheme.typography.labelSmall, color = Wave.TextSecondary,
                             modifier = Modifier.padding(end = 16.dp, top = 8.dp)
                         )
                     }
@@ -325,8 +336,26 @@ fun LibraryScreen(contentPadding: PaddingValues) {
                 if (library.loaded && library.songs.isEmpty()) {
                     item { EmptyState("No music found", "Songs on your phone will appear here.") }
                 }
-                itemsIndexed(songs, key = { _, s -> s.id }) { i, s ->
-                    SongRow(s, s.id == state.currentId, onClick = { app.player.play(songs, i) })
+                itemsIndexed(songs, key = { _, s -> "s${s.id}" }) { i, s ->
+                    if (songSort == SongSort.Custom) {
+                        ReorderableItem(songReorder, key = "s${s.id}") { dragging ->
+                            Row(
+                                Modifier.background(if (dragging) Wave.SurfaceHigh else Color.Transparent).longPressDraggableHandle(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                SongRow(
+                                    s, s.id == state.currentId, onClick = { app.player.play(songs, i) }, modifier = Modifier.weight(1f),
+                                    selectable = false,
+                                    onMoveUp = if (i > 0) ({ app.songOrder.move(songs, i, i - 1) }) else null,
+                                    onMoveDown = if (i < songs.lastIndex) ({ app.songOrder.move(songs, i, i + 1) }) else null,
+                                )
+                                Icon(Icons.Rounded.DragHandle, "Drag to move", tint = Wave.TextSecondary,
+                                    modifier = Modifier.draggableHandle().padding(start = 4.dp, end = 14.dp).size(24.dp))
+                            }
+                        }
+                    } else {
+                        SongRow(s, s.id == state.currentId, onClick = { app.player.play(songs, i) }, modifier = Modifier.animateItem())
+                    }
                 }
             }
             LibTab.Albums -> LazyVerticalGrid(
