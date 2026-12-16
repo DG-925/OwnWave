@@ -90,6 +90,9 @@ class ScreenshotTest {
                 )
             )
         }
+        if (app.history.listened.value.isEmpty()) {
+            sampleLibrary.songs.take(12).forEachIndexed { i, s -> app.history.addListening(s.id, (12 - i) * 95_000L) }
+        }
         sampleLibrary.albums.reversed().forEach { app.history.recordPlay(it.songs.first().id) }
         repeat(3) { app.history.recordPlay(sampleLibrary.songs[9].id) }
     }
@@ -184,6 +187,14 @@ class ScreenshotTest {
         compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.2f) }
         compose.mainClock.advanceTimeBy(1000)
         shot("25_imported_missing")
+    }
+    @Test fun z1_stats() { show { OwnWaveRoot(Routes.STATS) }; shot("26_stats") }
+    @Test fun z2_smart() { show { OwnWaveRoot("smart/MostPlayed") }; shot("27_smart_most_played") }
+    @Test fun z3_hidden() { show { OwnWaveRoot(Routes.HIDDEN) }; shot("28_hidden_folders") }
+    @Test fun z4_duplicates() {
+        val extra = sampleLibrary.songs[0].copy(id = 9999, folder = "Download")
+        OwnWaveApp.instance.music.setForPreview(sampleLibrary.copy(songs = sampleLibrary.songs + extra))
+        show { OwnWaveRoot(Routes.DUPLICATES) }; shot("29_duplicates")
     }
     @Test fun l_settings() { show { OwnWaveRoot(Routes.SETTINGS) }; shot("12_settings") }
 

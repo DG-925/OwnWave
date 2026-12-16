@@ -41,6 +41,20 @@ class PlayerConnection(
     private var connecting = false
 
     private var lastRecorded: Long? = null
+    // listening-time tracking for Stats
+    private var playingSince: Long? = null
+    private var playingId: Long? = null
+
+    private fun trackListening(p: Player) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val id = p.currentMediaItem?.mediaId?.toLongOrNull()
+        val since = playingSince
+        if (since != null && (!p.isPlaying || id != playingId)) {
+            playingId?.let { history.addListening(it, ((now - since) * p.playbackParameters.speed).toLong()) }
+            playingSince = null
+        }
+        if (p.isPlaying && playingSince == null) { playingSince = now; playingId = id }
+    }
 
     private val _state = MutableStateFlow(PlaybackState())
     val state: StateFlow<PlaybackState> = _state.asStateFlow()
@@ -56,6 +70,7 @@ class PlayerConnection(
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             publish(player)
+            trackListening(player)
             // Count a play once a song actually starts (not when a queue is merely restored).
             if (player.isPlaying) {
                 val id = player.currentMediaItem?.mediaId?.toLongOrNull()
@@ -88,6 +103,7 @@ class PlayerConnection(
             controller = c
             c.addListener(listener)
             publish(c)
+            _speed.value.let { (s, p) -> if (s != 1f || p != 1f) c.playbackParameters = androidx.media3.common.PlaybackParameters(s, p) }
             pending.forEach { it(c) }
             pending.clear()
         }, MoreExecutors.directExecutor())
@@ -170,6 +186,25 @@ class PlayerConnection(
     fun previous() = withController { it.seekToPrevious() }
     fun seekTo(ms: Long) = withController { it.seekTo(ms) }
     fun skipToQueueIndex(i: Int) = withController { if (i in 0 until it.mediaItemCount) { it.seekToDefaultPosition(i); it.play() } }
+    // ---- speed & pitch (remembered) ----
+    private val prefs = context.getSharedPreferences("playback", Context.MODE_PRIVATE)
+    private val _speed = MutableStateFlow(prefs.getFloat("speed", 1f) to prefs.getFloat("pitch", 1f))
+    val speed: StateFlow<Pair<Float, Float>> = _speed.asStateFlow()
+
+    fun setSpeed(speed: Float, pitch: Float) {
+        _speed.value = speed to pitch
+        prefs.edit().putFloat("speed", speed).putFloat("pitch", pitch).apply()
+        withController { it.playbackParameters = androidx.media3.common.PlaybackParameters(speed, pitch) }
+    }
+
+    /** Clears everything after (and before) the current song. */
+    fun clearQueue() = withController { c ->
+        val cur = c.currentMediaItemIndex
+        if (cur < 0) return@withController
+        if (cur + 1 < c.mediaItemCount) c.removeMediaItems(cur + 1, c.mediaItemCount)
+        if (cur > 0) c.removeMediaItems(0, cur)
+    }
+
     fun moveInQueue(from: Int, to: Int) = withController {
         if (from in 0 until it.mediaItemCount && to in 0 until it.mediaItemCount) it.moveMediaItem(from, to)
     }

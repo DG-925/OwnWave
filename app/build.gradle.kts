@@ -9,8 +9,8 @@ plugins {
 
 // Single source of truth for the app version. Bump both before each release,
 // then tag the commit as v<versionName> (e.g. v1.0.1).
-val appVersionCode = 11
-val appVersionName = "1.9.1"
+val appVersionCode = 20
+val appVersionName = "2.0.0"
 
 android {
     namespace = "com.ownwave.app"

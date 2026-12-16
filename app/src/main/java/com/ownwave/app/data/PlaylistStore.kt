@@ -90,6 +90,11 @@ class PlaylistStore(context: Context, private val scope: CoroutineScope) {
 
     fun clearMissing(id: Long) = update { list -> list.map { if (it.id == id) it.copy(missing = emptyList()) else it } }
 
+    /** Replaces a playlist's order (sorting); unknown ids are kept at the end. */
+    fun reorder(id: Long, ordered: List<Long>) = update { list ->
+        list.map { p -> if (p.id != id) p else p.copy(songIds = ordered.filter { it in p.songIds } + p.songIds.filterNot { it in ordered }) }
+    }
+
     /** Drops deleted songs from every playlist. */
     fun removeEverywhere(songIds: Set<Long>) = update { list ->
         list.map { p -> if (p.songIds.any { it in songIds }) p.copy(songIds = p.songIds.filterNot { it in songIds }) else p }

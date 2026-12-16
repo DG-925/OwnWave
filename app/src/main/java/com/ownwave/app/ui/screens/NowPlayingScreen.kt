@@ -15,6 +15,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -160,6 +164,7 @@ fun rememberArtColor(art: ArtKey?, fallback: Color = Color(0xFF3B3B3B)): Color {
 @Composable
 fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean = false) {
     val app = OwnWaveApp.instance
+    val ctx = LocalContext.current
     val nav = LocalNavigator.current
     val state by app.player.state.collectAsState()
     val liked by app.history.liked.collectAsState()
@@ -172,6 +177,10 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean =
     var showSleep by remember { mutableStateOf(false) }
 
     BackHandler(onBack = onClose)
+    val haptics = LocalHapticFeedback.current
+    var heartBurst by remember { mutableIntStateOf(0) }
+    var showSpeed by remember { mutableStateOf(false) }
+    if (showSpeed) com.ownwave.app.ui.components.SpeedSheet { showSpeed = false }
 
     // drag down to dismiss
     val offsetY = remember { Animatable(0f) }
@@ -230,23 +239,34 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean =
                 label = "art",
                 modifier = Modifier.padding(horizontal = 24.dp).fillMaxWidth()
             ) { s ->
-                Artwork(
-                    s.art,
-                    Modifier.fillMaxWidth().aspectRatio(1f)
-                        .graphicsLayer { translationX = animX; scaleX = artScale; scaleY = artScale }
-                        .shadow(24.dp, RoundedCornerShape(8.dp))
-                        .pointerInput(Unit) {
-                            detectHorizontalDragGestures(
-                                onDragEnd = {
-                                    if (dragX < -150) app.player.next() else if (dragX > 150) app.player.previous()
-                                    dragX = 0f
-                                },
-                                onDragCancel = { dragX = 0f }
-                            ) { change, amount -> change.consume(); dragX += amount }
-                        },
-                    RoundedCornerShape(8.dp),
-                    sizeHint = 600.dp
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Artwork(
+                        s.art,
+                        Modifier.fillMaxWidth().aspectRatio(1f)
+                            .graphicsLayer { translationX = animX; scaleX = artScale; scaleY = artScale }
+                            .shadow(24.dp, RoundedCornerShape(8.dp))
+                            .pointerInput(Unit) {
+                                detectHorizontalDragGestures(
+                                    onDragEnd = {
+                                        if (dragX < -150) app.player.next() else if (dragX > 150) app.player.previous()
+                                        dragX = 0f
+                                    },
+                                    onDragCancel = { dragX = 0f }
+                                ) { change, amount -> change.consume(); dragX += amount }
+                            }
+                            // double-tap the cover to like it
+                            .pointerInput(s.id) {
+                                detectTapGestures(onDoubleTap = {
+                                    if (!app.history.isLiked(s.id)) app.history.toggleLike(s.id)
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    heartBurst++
+                                })
+                            },
+                        RoundedCornerShape(8.dp),
+                        sizeHint = 600.dp
+                    )
+                    HeartBurst(heartBurst)
+                }
             }
 
             Spacer(Modifier.weight(0.5f))
@@ -309,10 +329,26 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean =
                 IconButton(onClick = { app.player.toggleShuffle() }) { ToggleIcon(Icons.Rounded.Shuffle, "Shuffle", state.shuffle) }
             }
 
+            // what comes next
+            val nextSong = state.queue.getOrNull(state.queueIndex + 1)?.let { library.songsById[it] }
+            if (nextSong != null) {
+                Row(
+                    Modifier.padding(horizontal = 24.dp, vertical = 2.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                        .clickable { showQueue = true }.padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("NEXT", style = MaterialTheme.typography.labelSmall, color = Wave.Green)
+                    Spacer(Modifier.width(8.dp))
+                    Text("${nextSong.title} · ${nextSong.artist}", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+
             Spacer(Modifier.weight(0.25f))
 
-            // white lyrics card (option 2) with sleep timer and queue
-            LyricsCard(song, state.isPlaying, onOpen = { showLyrics = true }, onQueue = { showQueue = true }, onSleep = { showSleep = true }, color = lerp(color, Color.Black, 0.25f))
+            LyricsCard(
+                song, state.isPlaying, onOpen = { showLyrics = true }, onQueue = { showQueue = true }, onSleep = { showSleep = true },
+                color = lerp(color, Color.Black, 0.25f), onSpeed = { showSpeed = true }
+            )
         }
     }
 
@@ -333,7 +369,15 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit, startWithLyrics: Boolean =
             sheetState = sheetState,
             containerColor = Wave.Surface,
         ) {
-            Text("Up next", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Up next", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                androidx.compose.material3.TextButton(onClick = {
+                    val ids = state.queue
+                    val p = app.playlists.create("Queue ${java.time.LocalDate.now()}", ids)
+                    android.widget.Toast.makeText(ctx, "Saved as \"${p.name}\"", android.widget.Toast.LENGTH_SHORT).show()
+                }) { Text("Save as playlist", color = Wave.Green) }
+                androidx.compose.material3.TextButton(onClick = { app.player.clearQueue() }) { Text("Clear", color = Color.White) }
+            }
             Text("Hold a song to move it · swipe left to remove", style = MaterialTheme.typography.labelSmall, color = Wave.TextSecondary,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp))
             val listState = rememberLazyListState(initialFirstVisibleItemIndex = state.queueIndex.coerceAtLeast(0))
@@ -419,6 +463,24 @@ private fun SeekBar(song: Song, isPlaying: Boolean, durationMs: Long) {
             Text(formatDuration(durationMs), style = MaterialTheme.typography.labelSmall, color = Wave.TextSecondary)
         }
     }
+}
+
+/** A big heart that pops and fades over the cover after a double-tap. */
+@Composable
+private fun HeartBurst(trigger: Int) {
+    if (trigger == 0) return
+    val scale = remember { Animatable(0f) }
+    val alpha = remember { Animatable(0f) }
+    LaunchedEffect(trigger) {
+        alpha.snapTo(1f); scale.snapTo(0.3f)
+        launch { scale.animateTo(1.2f, spring(dampingRatio = 0.4f, stiffness = 400f)) }
+        kotlinx.coroutines.delay(500)
+        alpha.animateTo(0f, tween(350))
+    }
+    Icon(
+        Icons.Rounded.Favorite, null, tint = Wave.Green,
+        modifier = Modifier.size(120.dp).graphicsLayer { scaleX = scale.value; scaleY = scale.value; this.alpha = alpha.value }
+    )
 }
 
 @Composable

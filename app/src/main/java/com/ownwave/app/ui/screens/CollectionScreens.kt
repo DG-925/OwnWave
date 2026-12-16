@@ -16,6 +16,9 @@ import androidx.compose.ui.draw.shadow
 import com.ownwave.app.ui.components.LocalSnackbar
 import com.ownwave.app.ui.components.LocalSongActions
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Refresh
@@ -113,6 +116,7 @@ fun AlbumScreen(albumId: Long, contentPadding: PaddingValues) {
     val songActions = LocalSongActions.current
     val coverVersion by OwnWaveApp.instance.covers.version.collectAsState()
     val hasCustom = remember(album.id, coverVersion) { OwnWaveApp.instance.covers.albumFile(album.id) != null }
+    val moreByArtist = remember(library, album.id) { library.albums.filter { it.artist == album.artist && it.id != album.id } }
     val meta = buildString {
         append(album.artist)
         if (album.year > 0) append(" • ${album.year}")
@@ -128,6 +132,14 @@ fun AlbumScreen(albumId: Long, contentPadding: PaddingValues) {
             MenuAction("Change cover", Icons.Rounded.Image) { songActions.pickAlbumCover(album.id) },
         ) + (if (hasCustom) listOf(MenuAction("Reset cover", Icons.Rounded.Refresh) { OwnWaveApp.instance.covers.resetAlbum(album.id) }) else emptyList())
             + listOf(MenuAction("Delete album from phone", Icons.Rounded.DeleteForever) { songActions.delete(album.songs) }),
+        footer = moreByArtist.takeIf { it.isNotEmpty() }?.let { more ->
+            {
+                SectionHeader("More by ${album.artist}")
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    items(more, key = { it.id }) { AlbumCard(it) }
+                }
+            }
+        },
     )
 }
 
@@ -137,10 +149,13 @@ fun ArtistScreen(name: String, contentPadding: PaddingValues) {
     val library by OwnWaveApp.instance.music.library.collectAsState()
     val artist = library.artists.firstOrNull { it.name == name }
     if (artist == null) { MissingScreen(contentPadding); return }
+    val counts by OwnWaveApp.instance.history.playCounts.collectAsState()
+    // popular first: the songs you play most from this artist lead the list
+    val popular = remember(artist, counts) { artist.songs.sortedWith(compareByDescending<Song> { counts[it.id] ?: 0 }.thenBy { it.title.lowercase() }) }
     CollectionScreen(
         title = artist.name,
         subtitle = "${plural(artist.albums.size, "album")} • ${plural(artist.songs.size, "song")}",
-        songs = artist.songs, numbered = false, contentPadding = contentPadding,
+        songs = popular, numbered = false, contentPadding = contentPadding,
         colorArt = artist.art,
         headerArt = { m -> Artwork(artist.art, m, CircleShape, sizeHint = 300.dp, icon = ArtistIcon) },
         artShape = CircleShape,
@@ -213,6 +228,25 @@ fun AllSongsScreen(contentPadding: PaddingValues) {
 }
 
 @Composable
+fun SmartScreen(name: String, contentPadding: PaddingValues) {
+    val app = OwnWaveApp.instance
+    val list = runCatching { com.ownwave.app.data.SmartList.valueOf(name) }.getOrNull() ?: run { MissingScreen(contentPadding); return }
+    val library by app.music.library.collectAsState()
+    val counts by app.history.playCounts.collectAsState()
+    val recent by app.history.recent.collectAsState()
+    val liked by app.history.liked.collectAsState()
+    val songs = remember(library, counts, recent, liked) { com.ownwave.app.data.Smart.songs(list, library, counts, recent, liked) }
+    CollectionScreen(
+        title = list.title, subtitle = "${list.subtitle} • ${plural(songs.size, "song")}",
+        songs = songs, numbered = false, contentPadding = contentPadding,
+        colorArt = songs.firstOrNull()?.art,
+        headerArt = { m -> com.ownwave.app.ui.components.MosaicArt(songs.distinctBy { it.albumId }.map { it.art }.take(4), m, RoundedCornerShape(12.dp), 300.dp) },
+        artShape = RoundedCornerShape(12.dp),
+        empty = { EmptyState("Nothing here yet", "Keep listening and this list fills itself.") },
+    )
+}
+
+@Composable
 fun MixScreen(index: Int, contentPadding: PaddingValues) {
     val app = OwnWaveApp.instance
     val library by app.music.library.collectAsState()
@@ -270,6 +304,14 @@ fun PlaylistScreen(id: Long, contentPadding: PaddingValues) {
             MenuAction("Rename", Icons.Rounded.Edit) { renaming = true },
             MenuAction("Change cover", Icons.Rounded.Image) { songActions.pickPlaylistCover(playlist.id) },
             MenuAction("Reset cover", Icons.Rounded.Refresh) { app.covers.resetPlaylist(playlist.id) },
+            MenuAction("Sort by title", Icons.AutoMirrored.Rounded.Sort) { app.playlists.reorder(playlist.id, songs.sortedBy { it.title.lowercase() }.map { it.id }) },
+            MenuAction("Sort by artist", Icons.AutoMirrored.Rounded.Sort) { app.playlists.reorder(playlist.id, songs.sortedWith(compareBy({ it.artist.lowercase() }, { it.title.lowercase() })).map { it.id }) },
+            MenuAction("Sort by newest", Icons.AutoMirrored.Rounded.Sort) { app.playlists.reorder(playlist.id, songs.sortedByDescending { it.dateAdded }.map { it.id }) },
+            MenuAction("Duplicate playlist", Icons.Rounded.ContentCopy) {
+                val copy = app.playlists.create("${playlist.name} (copy)", playlist.songIds)
+                nav.openPlaylist(copy.id)
+            },
+            MenuAction("Export as M3U", Icons.Rounded.Share) { songActions.exportPlaylist(playlist.id) },
             MenuAction("Delete playlist", Icons.Rounded.Delete) { deleting = true },
         ),
         empty = { EmptyState("This playlist is empty", "Use ⋮ → Add to playlist on any song.") },

@@ -66,6 +66,40 @@ class PlaybackHistory(context: Context) {
             .apply()
     }
 
+    // ---------- listening time (Your Stats) ----------
+    private val _listened = MutableStateFlow(readLongMap("listened"))   // song id -> ms listened
+    val listened: StateFlow<Map<Long, Long>> = _listened.asStateFlow()
+    private val _daily = MutableStateFlow(readLongMap("daily"))         // epoch day -> ms listened
+    val daily: StateFlow<Map<Long, Long>> = _daily.asStateFlow()
+
+    fun addListening(id: Long, ms: Long) {
+        if (ms < 1000 || ms > 6 * 3600_000L) return
+        _listened.value = _listened.value.toMutableMap().apply { this[id] = (this[id] ?: 0) + ms }
+        val day = java.time.LocalDate.now().toEpochDay()
+        _daily.value = _daily.value.toMutableMap().apply { this[day] = (this[day] ?: 0) + ms }
+        prefs.edit().putString("listened", writeLongMap(_listened.value)).putString("daily", writeLongMap(_daily.value)).apply()
+    }
+
+    private fun readLongMap(key: String): Map<Long, Long> =
+        prefs.getString(key, null)?.split(',')?.mapNotNull {
+            val (k, v) = it.split(':').takeIf { p -> p.size == 2 } ?: return@mapNotNull null
+            (k.toLongOrNull() ?: return@mapNotNull null) to (v.toLongOrNull() ?: 0)
+        }?.toMap() ?: emptyMap()
+
+    private fun writeLongMap(m: Map<Long, Long>) = m.entries.joinToString(",") { "${it.key}:${it.value}" }
+
+    // ---------- search history ----------
+    private val _searches = MutableStateFlow(prefs.getString("searches", null)?.split('\u001F')?.filter { it.isNotBlank() } ?: emptyList())
+    val searches: StateFlow<List<String>> = _searches.asStateFlow()
+
+    fun rememberSearch(q: String) {
+        val t = q.trim(); if (t.length < 2) return
+        _searches.value = (listOf(t) + _searches.value.filterNot { it.equals(t, true) }).take(10)
+        prefs.edit().putString("searches", _searches.value.joinToString("\u001F")).apply()
+    }
+
+    fun clearSearches() { _searches.value = emptyList(); prefs.edit().remove("searches").apply() }
+
     fun saveQueue(ids: List<Long>, index: Int, positionMs: Long) {
         prefs.edit()
             .putString("queue", ids.joinToString(","))

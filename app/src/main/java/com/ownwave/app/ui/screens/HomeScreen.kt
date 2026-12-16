@@ -26,6 +26,8 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Insights
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.IconButton
 import androidx.compose.animation.animateColorAsState
@@ -68,6 +70,7 @@ import java.util.Calendar
 private enum class HomeFilter(val label: String) { All("All"), Playlists("Playlists"), Albums("Albums"), Artists("Artists"), Songs("Songs") }
 
 @Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 fun HomeScreen(contentPadding: PaddingValues) {
     val app = OwnWaveApp.instance
     val nav = LocalNavigator.current
@@ -110,6 +113,7 @@ fun HomeScreen(contentPadding: PaddingValues) {
         counts.entries.sortedByDescending { it.value }.mapNotNull { library.songsById[it.key] }.take(15)
     }
     val rediscover = remember(library, counts, recentIds) { Mixes.rediscover(library, counts, recentIds) }
+    val recentlyPlayed = remember(library, recentIds) { recentIds.mapNotNull { library.songsById[it] }.take(15) }
     val show = { f: HomeFilter -> filter == HomeFilter.All || filter == f }
 
     Box(Modifier.fillMaxSize()) {
@@ -139,9 +143,17 @@ fun HomeScreen(contentPadding: PaddingValues) {
                         )
                     }
                 }
+                IconButton(onClick = { nav.openStats() }) { Icon(Icons.Rounded.Insights, "Your Stats", tint = Color.White) }
                 IconButton(onClick = { nav.openSettings() }) { Icon(Icons.Rounded.Settings, "Settings", tint = Color.White) }
             }
 
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var refreshing by remember { mutableStateOf(false) }
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = { refreshing = true; scope.launch { app.music.scan(); refreshing = false } },
+        modifier = Modifier.fillMaxSize(),
+    ) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
         item {
             Column(Modifier.fillMaxWidth()) {
@@ -216,6 +228,26 @@ fun HomeScreen(contentPadding: PaddingValues) {
             }
         }
 
+        if (show(HomeFilter.Songs) && recentlyPlayed.isNotEmpty()) {
+            item { Heading("Recently played") }
+            item {
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    itemsIndexed(recentlyPlayed, key = { _, s -> "rp${s.id}" }) { i, s ->
+                        Card(s.title, s.artist, { app.player.play(recentlyPlayed, i) }) { m -> Artwork(s.art, m, RoundedCornerShape(0.dp), sizeHint = 150.dp) }
+                    }
+                }
+            }
+        }
+
+        if (show(HomeFilter.Playlists)) {
+            item { Heading("Smart playlists") }
+            item {
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(com.ownwave.app.data.SmartList.entries) { sl -> SmartChip(sl) { nav.openSmart(sl.name) } }
+                }
+            }
+        }
+
         if (show(HomeFilter.Songs) && onRepeat.isNotEmpty()) {
             item { Heading("On repeat") }
             item {
@@ -248,7 +280,26 @@ fun HomeScreen(contentPadding: PaddingValues) {
         }
         item { Spacer(Modifier.height(24.dp)) }
     }
+    }
         }
+    }
+}
+
+private val smartColors = listOf(
+    listOf(Color(0xFF1FDF64), Color(0xFF0B6E3A)), listOf(Color(0xFF3D8BFF), Color(0xFF1B3D8F)),
+    listOf(Color(0xFFFF9F2E), Color(0xFFA34A00)), listOf(Color(0xFFA374FF), Color(0xFF4A2A99)),
+    listOf(Color(0xFFFF5FA2), Color(0xFF9B1650)),
+)
+
+/** Colourful tile for an automatic playlist. */
+@Composable
+private fun SmartChip(list: com.ownwave.app.data.SmartList, onClick: () -> Unit) {
+    Box(
+        Modifier.size(width = 150.dp, height = 84.dp).pressScale(onClick).clip(RoundedCornerShape(8.dp))
+            .background(Brush.linearGradient(smartColors[list.ordinal % smartColors.size]))
+            .padding(12.dp)
+    ) {
+        Text(list.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 2)
     }
 }
 

@@ -14,6 +14,7 @@ import com.ownwave.app.data.SongDeleter
 import com.ownwave.app.data.CoverStore
 import com.ownwave.app.data.SongOrder
 import kotlinx.coroutines.launch
+import coil.imageLoader
 import com.ownwave.app.data.Song
 import com.ownwave.app.playback.AudioEffects
 import com.ownwave.app.data.OnlineArtwork
@@ -69,10 +70,33 @@ class OwnWaveApp : Application(), ImageLoaderFactory {
         super.onCreate()
         instance = this
         com.ownwave.app.widget.WidgetSync.start(appScope, this)
+        com.ownwave.app.ui.theme.Accent.color = androidx.compose.ui.graphics.Color(settings.getInt("accent", 0xFF1FDF64.toInt()))
+        com.ownwave.app.ui.theme.Accent.followCover = settings.getBoolean("accent_follow_cover", false)
+        prefetchNext()
+        // keep the Quick Settings tile in step with playback
+        appScope.launch {
+            var last: Pair<Long?, Boolean>? = null
+            player.state.collect { st ->
+                val key = st.currentId to st.isPlaying
+                if (key != last) { last = key; com.ownwave.app.playback.PlayTile.poke(this@OwnWaveApp) }
+            }
+        }
         // Imported playlists pick up their missing songs as soon as they appear on the phone.
         appScope.launch {
             music.library.collect { lib ->
                 if (lib.loaded) kotlinx.coroutines.withContext(Dispatchers.Default) { playlists.fillMissing(lib, importer) }
+            }
+        }
+    }
+
+    /** Loads lyrics and cover of the next song in the queue ahead of time, so they appear instantly. */
+    private fun prefetchNext() = appScope.launch {
+        player.state.collect { st ->
+            val nextId = st.queue.getOrNull(st.queueIndex + 1) ?: return@collect
+            val next = song(nextId) ?: return@collect
+            launch(Dispatchers.IO) {
+                runCatching { lyrics.get(next) }
+                runCatching { imageLoader.enqueue(coil.request.ImageRequest.Builder(this@OwnWaveApp).data(next.art).size(600).build()) }
             }
         }
     }

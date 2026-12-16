@@ -26,6 +26,16 @@ import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.FolderOff
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.Link
@@ -136,15 +146,48 @@ fun SettingsScreen(contentPadding: PaddingValues) {
         }) { karaoke = !karaoke; app.settings.edit().putBoolean("karaoke", karaoke).apply() }
 
         Group("Look")
+        Text("Theme colour", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 20.dp, top = 8.dp))
+        androidx.compose.foundation.lazy.LazyRow(
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)
+        ) {
+            items(com.ownwave.app.ui.theme.Accent.choices.size) { i ->
+                val (name, c) = com.ownwave.app.ui.theme.Accent.choices[i]
+                val sel = !com.ownwave.app.ui.theme.Accent.followCover && com.ownwave.app.ui.theme.Accent.color == c
+                Box(
+                    Modifier.size(40.dp).clip(CircleShape).background(c)
+                        .then(if (sel) Modifier.border(3.dp, Color.White, CircleShape) else Modifier)
+                        .clickable {
+                            com.ownwave.app.ui.theme.Accent.followCover = false
+                            com.ownwave.app.ui.theme.Accent.color = c
+                            app.settings.edit().putInt("accent", c.toArgb()).putBoolean("accent_follow_cover", false).apply()
+                        },
+                    contentAlignment = Alignment.Center
+                ) { if (sel) Icon(Icons.Rounded.Check, name, tint = Color.Black) }
+            }
+        }
+        var follow by remember { mutableStateOf(com.ownwave.app.ui.theme.Accent.followCover) }
+        SettingRow(Icons.Rounded.Palette, "Match cover", "The theme colour follows the cover of the song that's playing", trailing = {
+            Switch(follow, { follow = it; com.ownwave.app.ui.theme.Accent.followCover = it; app.settings.edit().putBoolean("accent_follow_cover", it).apply() }, colors = switchColors())
+        }) { follow = !follow; com.ownwave.app.ui.theme.Accent.followCover = follow; app.settings.edit().putBoolean("accent_follow_cover", follow).apply() }
         var moving by remember { mutableStateOf(app.settings.getBoolean("moving_background", true)) }
         SettingRow(Icons.Rounded.Animation, "Moving background", "A slowly drifting, blurred cover behind the player and lyrics (Android 12+)", trailing = {
             Switch(moving, { moving = it; app.settings.edit().putBoolean("moving_background", it).apply() }, colors = switchColors())
         }) { moving = !moving; app.settings.edit().putBoolean("moving_background", moving).apply() }
 
         Group("Sound")
+        var shake by remember { mutableStateOf(app.settings.getBoolean("shake_to_skip", false)) }
+        SettingRow(Icons.Rounded.Vibration, "Shake to skip", "Shake your phone to jump to the next song", trailing = {
+            Switch(shake, { shake = it; app.settings.edit().putBoolean("shake_to_skip", it).apply() }, colors = switchColors())
+        }) { shake = !shake; app.settings.edit().putBoolean("shake_to_skip", shake).apply() }
         SettingRow(Icons.Rounded.GraphicEq, "Equalizer", "Bass boost and sound presets") { nav.openEqualizer() }
 
+        Group("You")
+        SettingRow(Icons.Rounded.Insights, "Your Stats", "Minutes listened, top songs and artists, streaks") { nav.openStats() }
+
         Group("Library")
+        SettingRow(Icons.Rounded.FolderOff, "What counts as music", "Hide folders like WhatsApp Audio and very short clips") { nav.openHiddenFolders() }
+        SettingRow(Icons.Rounded.ContentCopy, "Find duplicates", "Songs you have more than once") { nav.openDuplicates() }
         SettingRow(Icons.Rounded.Link, "Import from Spotify", "Rebuild a playlist from songs on your phone") { nav.openImport() }
         SettingRow(Icons.Rounded.Refresh, "Rescan music", if (scanning) "Scanning…" else "Look for new songs on this device") {
             scope.launch { app.music.scan() }
@@ -157,6 +200,15 @@ fun SettingsScreen(contentPadding: PaddingValues) {
             ctx.imageLoader.memoryCache?.clear()
             ctx.imageLoader.diskCache?.clear()
             scope.launch { app.music.scan() }
+        }
+
+        Group("Backup")
+        val songActions = com.ownwave.app.ui.components.LocalSongActions.current
+        SettingRow(Icons.Rounded.Backup, "Back up", "Save playlists, likes, stats and settings to a file") { songActions.backup() }
+        SettingRow(Icons.Rounded.Restore, "Restore", "Bring everything back from a backup file") { songActions.restore() }
+        SettingRow(Icons.Rounded.Lyrics, "Clear saved lyrics", "Look all lyrics up again") {
+            app.lyrics.clearAll()
+            android.widget.Toast.makeText(ctx, "Lyrics cleared", android.widget.Toast.LENGTH_SHORT).show()
         }
 
         Group("About")

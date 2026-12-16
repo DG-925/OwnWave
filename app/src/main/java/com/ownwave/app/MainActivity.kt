@@ -139,6 +139,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val app = application as OwnWaveApp
 
+        shortcut.value = intent?.action
         setContent {
             OwnWaveTheme {
                 var granted by remember { mutableStateOf(hasPermission()) }
@@ -154,7 +155,7 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) { app.updates.checkIfDue() }
 
                 Box(Modifier.fillMaxSize().background(Wave.Background)) {
-                    if (granted) OwnWaveRoot()
+                    if (granted) OwnWaveRoot(shortcut = shortcut.value, onShortcutHandled = { shortcut.value = null })
                     else PermissionScreen {
                         val perms = buildList {
                             add(audioPermission)
@@ -166,6 +167,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** App-icon shortcut that opened us (Shuffle all, Liked, Search, Stats). */
+    private val shortcut = androidx.compose.runtime.mutableStateOf<String?>(null)
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        shortcut.value = intent.action
     }
 
     private fun hasPermission() =
@@ -186,6 +195,10 @@ internal object Routes {
     const val IMPORT = "import"
     const val EQUALIZER = "equalizer"
     const val MIX = "mix/{i}"
+    const val SMART = "smart/{name}"
+    const val STATS = "stats"
+    const val DUPLICATES = "duplicates"
+    const val HIDDEN = "hidden"
 }
 
 @Composable
@@ -195,6 +208,8 @@ internal fun OwnWaveRoot(
     startLyrics: Boolean = false,
     initialImport: ImportUi = ImportUi.Idle,
     initialSelection: List<Long> = emptyList(),
+    shortcut: String? = null,
+    onShortcutHandled: () -> Unit = {},
 ) {
     val app = OwnWaveApp.instance
     val nav = rememberNavController()
@@ -234,6 +249,10 @@ internal fun OwnWaveRoot(
             override fun openFolder(path: String) { nav.navigate("folder/${android.net.Uri.encode(path)}") { launchSingleTop = true } }
             override fun openImport() { nowPlayingOpen = false; nav.navigate(Routes.IMPORT) { launchSingleTop = true } }
             override fun openSearch() = tab(Routes.SEARCH)
+            override fun openSmart(name: String) { nowPlayingOpen = false; nav.navigate("smart/$name") { launchSingleTop = true } }
+            override fun openStats() { nowPlayingOpen = false; nav.navigate(Routes.STATS) { launchSingleTop = true } }
+            override fun openDuplicates() { nav.navigate(Routes.DUPLICATES) { launchSingleTop = true } }
+            override fun openHiddenFolders() { nav.navigate(Routes.HIDDEN) { launchSingleTop = true } }
             override fun openLibrary() = tab(Routes.LIBRARY)
             fun tab(r: String) {
                 nowPlayingOpen = false
@@ -251,6 +270,16 @@ internal fun OwnWaveRoot(
     }
 
     val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(shortcut, library.loaded) {
+        if (shortcut == null || !library.loaded) return@LaunchedEffect
+        when (shortcut) {
+            "com.ownwave.app.SHUFFLE" -> { app.player.play(library.songs, shuffle = true); nowPlayingOpen = true }
+            "com.ownwave.app.LIKED" -> navigator.openLiked()
+            "com.ownwave.app.SEARCH" -> navigator.openSearch()
+            "com.ownwave.app.STATS" -> navigator.openStats()
+        }
+        onShortcutHandled()
+    }
     val scope = rememberCoroutineScope()
     val ctx = androidx.compose.ui.platform.LocalContext.current
 
@@ -293,8 +322,72 @@ internal fun OwnWaveRoot(
         }
     }
 
+    // ---- backup / restore / playlist export (the system file picker chooses where)
+    val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch {
+            val r = com.ownwave.app.data.Backup.export(ctx, uri)
+            snackbar.showSnackbar(if (r.isSuccess) "Backup saved" else "Backup failed: ${r.exceptionOrNull()?.message}")
+        }
+    }
+    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            val r = com.ownwave.app.data.Backup.restore(ctx, uri)
+            if (r.isSuccess) {
+                snackbar.showSnackbar("Restored! Restarting…")
+                // restart so every screen reloads the restored data
+                val i = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                ctx.startActivity(i)
+                Runtime.getRuntime().exit(0)
+            } else snackbar.showSnackbar("Couldn't restore: ${r.exceptionOrNull()?.message}")
+        }
+    }
+    var exportId by remember { mutableStateOf<Long?>(null) }
+    val m3uLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/x-mpegurl")) { uri ->
+        val p = exportId?.let { app.playlists.get(it) }
+        if (uri != null && p != null) scope.launch {
+            val ok = runCatching {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val text = buildString {
+                        appendLine("#EXTM3U")
+                        p.songIds.mapNotNull { app.song(it) }.forEach { s ->
+                            val path = ctx.contentResolver.query(s.uri, arrayOf(android.provider.MediaStore.Audio.Media.DATA), null, null, null)
+                                ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+                            appendLine("#EXTINF:${s.durationMs / 1000},${s.artist} - ${s.title}")
+                            appendLine(path ?: "${s.artist} - ${s.title}")
+                        }
+                    }
+                    ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) }
+                }
+            }.isSuccess
+            snackbar.showSnackbar(if (ok) "Playlist exported" else "Couldn't export")
+        }
+    }
+
+    // ---- "Match cover": the accent colour follows the playing song
+    LaunchedEffect(current?.albumId, com.ownwave.app.ui.theme.Accent.followCover) {
+        if (!com.ownwave.app.ui.theme.Accent.followCover) {
+            com.ownwave.app.ui.theme.Accent.color = Color(app.settings.getInt("accent", 0xFF1FDF64.toInt()))
+            return@LaunchedEffect
+        }
+        val song = current ?: return@LaunchedEffect
+        val result = coil.Coil.imageLoader(ctx).execute(coil.request.ImageRequest.Builder(ctx).data(song.art).size(96).allowHardware(false).build())
+        val bmp = ((result as? coil.request.SuccessResult)?.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap ?: return@LaunchedEffect
+        val p = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { androidx.palette.graphics.Palette.from(bmp).generate() }
+        val sw = p.vibrantSwatch ?: p.lightVibrantSwatch ?: p.dominantSwatch ?: return@LaunchedEffect
+        val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(sw.rgb, it) }
+        hsv[1] = hsv[1].coerceAtLeast(0.45f); hsv[2] = hsv[2].coerceAtLeast(0.85f) // bright enough to read on black
+        com.ownwave.app.ui.theme.Accent.color = Color(android.graphics.Color.HSVToColor(hsv))
+    }
+
     val songActions = remember {
         object : SongActions {
+            override fun backup() = backupLauncher.launch("OwnWave-backup-${java.time.LocalDate.now()}.json")
+            override fun restore() = restoreLauncher.launch(arrayOf("application/json", "*/*"))
+            override fun exportPlaylist(playlistId: Long) {
+                exportId = playlistId
+                m3uLauncher.launch((app.playlists.get(playlistId)?.name ?: "playlist").replace(Regex("[\\\\/:*?\"<>|]"), "_") + ".m3u")
+            }
             override fun delete(songs: List<Song>) {
                 if (songs.isEmpty()) return
                 // Android 11+ shows its own confirmation, so only ask ourselves on older versions
@@ -359,6 +452,12 @@ internal fun OwnWaveRoot(
                     AlbumScreen(it.arguments?.getLong("id") ?: -1, padding)
                 }
                 composable(Routes.ALL) { AllSongsScreen(padding) }
+                composable(Routes.STATS) { com.ownwave.app.ui.screens.StatsScreen(padding) }
+                composable(Routes.DUPLICATES) { com.ownwave.app.ui.screens.DuplicatesScreen(padding) }
+                composable(Routes.HIDDEN) { com.ownwave.app.ui.screens.HiddenFoldersScreen(padding) }
+                composable(Routes.SMART, listOf(navArgument("name") { type = NavType.StringType })) {
+                    com.ownwave.app.ui.screens.SmartScreen(it.arguments?.getString("name").orEmpty(), padding)
+                }
                 composable(Routes.MIX, listOf(navArgument("i") { type = NavType.IntType })) {
                     MixScreen(it.arguments?.getInt("i") ?: 0, padding)
                 }

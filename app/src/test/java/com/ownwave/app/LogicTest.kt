@@ -117,6 +117,26 @@ class LogicTest {
         assertTrue("a long pause isn't stretched over", w.last().endMs < 5_000)
     }
 
+    @Test fun radioStartsWithSeedAndPrefersSameArtist() {
+        val songs = (1..40L).map { song(it, "Song $it", if (it % 4 == 0L) "Kairo" else "Other $it") }
+        val lib = Library(songs, loaded = true)
+        val seed = songs[3] // Kairo
+        val radio = com.ownwave.app.data.Smart.radio(seed, lib)
+        assertEquals(seed.id, radio.first().id)
+        assertEquals(radio.size, radio.distinctBy { it.id }.size)
+        assertTrue(radio.take(15).count { it.artist == "Kairo" } >= 3)
+    }
+
+    @Test fun findsDuplicates() {
+        val lib = Library(listOf(
+            song(1, "Halo", "Beyoncé", 261_000), song(2, "Halo (Remastered)", "Beyonce", 262_000),
+            song(3, "Halo", "Beyoncé", 330_000), song(4, "Other", "X"),
+        ), loaded = true)
+        val d = com.ownwave.app.data.Smart.duplicates(lib)
+        assertEquals(1, d.size)
+        assertEquals(setOf(1L, 2L), d[0].map { it.id }.toSet())
+    }
+
     @Test fun findsCurrentLine() {
         val lines = listOf(LyricLine(1000, "a"), LyricLine(5000, "b"), LyricLine(9000, "c"))
         assertEquals(-1, currentLineIndex(lines, 0))

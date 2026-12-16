@@ -32,6 +32,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -95,6 +97,7 @@ fun SearchScreen(contentPadding: PaddingValues) {
     val nav = LocalNavigator.current
     val library by app.music.library.collectAsState()
     val state by app.player.state.collectAsState()
+    val searches by app.history.searches.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
 
     val q = query.trim().norm()
@@ -134,6 +137,24 @@ fun SearchScreen(contentPadding: PaddingValues) {
             }
         }
         if (results == null) {
+            if (searches.isNotEmpty()) {
+                item {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Recent searches", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        Text("Clear", color = Wave.TextSecondary, style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.clip(RoundedCornerShape(50)).clickable { app.history.clearSearches() }.padding(8.dp))
+                    }
+                }
+                item {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(searches) { q ->
+                            Text(q, style = MaterialTheme.typography.labelLarge,
+                                modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.1f)).clickable { query = q }
+                                    .padding(horizontal = 14.dp, vertical = 8.dp))
+                        }
+                    }
+                }
+            }
             item { SectionHeader("Browse your albums") }
             item { BrowseGrid(library.albums.take(8)) }
             return@LazyColumn
@@ -147,7 +168,7 @@ fun SearchScreen(contentPadding: PaddingValues) {
             item {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     items(artists, key = { it.name }) { a ->
-                        Column(Modifier.width(100.dp).clickable { nav.openArtist(a.name) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(Modifier.width(100.dp).clickable { app.history.rememberSearch(query); nav.openArtist(a.name) }, horizontalAlignment = Alignment.CenterHorizontally) {
                             Artwork(a.art, Modifier.size(100.dp), CircleShape, sizeHint = 100.dp, icon = ArtistIcon)
                             Spacer(Modifier.height(6.dp))
                             Text(a.name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -167,7 +188,7 @@ fun SearchScreen(contentPadding: PaddingValues) {
         if (songs.isNotEmpty()) {
             item { SectionHeader("Songs") }
             itemsIndexed(songs, key = { _, s -> "s${s.id}" }) { i, s ->
-                SongRow(s, s.id == state.currentId, onClick = { app.player.play(songs, i) })
+                SongRow(s, s.id == state.currentId, onClick = { app.history.rememberSearch(query); app.player.play(songs, i) })
             }
         }
     }
@@ -265,6 +286,7 @@ fun LibraryScreen(contentPadding: PaddingValues) {
         Column(Modifier.statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Your Library", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                IconButton(onClick = { app.player.play(library.songs, shuffle = true) }) { Icon(Icons.Rounded.Shuffle, "Shuffle all") }
                 IconButton(onClick = { creating = true }) { Icon(Icons.Rounded.Add, "New playlist") }
             }
             Spacer(Modifier.height(8.dp))
@@ -316,6 +338,13 @@ fun LibraryScreen(contentPadding: PaddingValues) {
                     LibraryEntry(
                         art = { m -> Box(m.background(Wave.greyGradient), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Link, null, tint = Color.White) } },
                         title = "Import from Spotify", subtitle = "Rebuild a playlist from songs on your phone", onClick = { nav.openImport() }
+                    )
+                }
+                item { Text("Smart playlists", style = MaterialTheme.typography.titleSmall, color = Wave.TextSecondary, modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)) }
+                items(com.ownwave.app.data.SmartList.entries) { sl ->
+                    LibraryEntry(
+                        art = { m -> Box(m.background(Wave.greyGradient), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.AutoAwesome, null, tint = Wave.Green) } },
+                        title = sl.title, subtitle = "Smart playlist • ${sl.subtitle}", onClick = { nav.openSmart(sl.name) }
                     )
                 }
             }

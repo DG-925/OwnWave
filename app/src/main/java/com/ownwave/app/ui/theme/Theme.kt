@@ -8,6 +8,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,8 +38,8 @@ object Wave {
     val Ink = Color.White
     val Accent = Ink
     val OnAccent = Color.Black
-    /** Accent for icons, play buttons, switches and the active tab. */
-    val Green = Color(0xFF1FDF64)
+    /** Accent for icons, play buttons, switches and the active tab (user-selectable). */
+    val Green: Color get() = com.ownwave.app.ui.theme.Accent.color
     val Violet = Green
     val Cyan = Green
     val Pink = Color(0xFFB3B3B3)
@@ -61,6 +63,18 @@ object Wave {
 /** A dark card surface (#1E1E1E-ish), slightly lighter with a higher [alpha]. */
 fun Modifier.glass(shape: Shape = RoundedCornerShape(16.dp), alpha: Float = 0.07f, border: Dp = 0.7.dp): Modifier =
     this.clip(shape).background(Color.White.copy(alpha = (0.03f + alpha).coerceAtMost(0.3f)), shape).border(border, Wave.GlassBorder, shape)
+
+/** The app's accent colour; screens update as soon as it changes. */
+object Accent {
+    val choices = listOf(
+        "Green" to Color(0xFF1FDF64), "Blue" to Color(0xFF3D8BFF), "Purple" to Color(0xFFA374FF),
+        "Pink" to Color(0xFFFF5FA2), "Red" to Color(0xFFFF4D4D), "Orange" to Color(0xFFFF9F2E),
+        "Yellow" to Color(0xFFFFD23F), "Cyan" to Color(0xFF27D3E6), "White" to Color(0xFFF2F2F2),
+    )
+    var color by androidx.compose.runtime.mutableStateOf(choices[0].second)
+    /** "Match cover": follow the playing song's cover colour. */
+    var followCover by androidx.compose.runtime.mutableStateOf(false)
+}
 
 private val colors = darkColorScheme(
     primary = Color.White,

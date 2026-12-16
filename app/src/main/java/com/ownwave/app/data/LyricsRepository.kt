@@ -40,6 +40,27 @@ class LyricsRepository(context: Context, private val client: OkHttpClient) {
     private val dir = File(context.filesDir, "lyrics").apply { mkdirs() }
     private val memory = ConcurrentHashMap<Long, Lyrics>()
 
+    private val prefs = context.getSharedPreferences("lyrics", Context.MODE_PRIVATE)
+    private val _offsets = kotlinx.coroutines.flow.MutableStateFlow(
+        prefs.all.filterKeys { it.startsWith("off_") }.mapNotNull { (k, v) -> k.removePrefix("off_").toLongOrNull()?.let { it to (v as? Long ?: 0L) } }.toMap()
+    )
+    /** Per-song timing fix in ms (positive = lyrics come earlier). */
+    val offsets: kotlinx.coroutines.flow.StateFlow<Map<Long, Long>> = _offsets
+
+    fun offset(songId: Long) = _offsets.value[songId] ?: 0L
+    fun setOffset(songId: Long, ms: Long) {
+        _offsets.value = _offsets.value + (songId to ms)
+        prefs.edit().putLong("off_$songId", ms).apply()
+    }
+
+    /** Drops the saved lyrics so they're looked up again. */
+    fun forget(songId: Long) {
+        memory.remove(songId)
+        File(dir, "$songId.json").delete()
+    }
+
+    fun clearAll() { memory.clear(); dir.listFiles()?.forEach { it.delete() } }
+
     suspend fun get(song: Song): Lyrics? = withContext(Dispatchers.IO) {
         memory[song.id]?.let { return@withContext it }
         val cache = File(dir, "${song.id}.json")

@@ -69,10 +69,21 @@ jobs:
           files: OwnWave-*.apk
           make_latest: true
           body: |
-            ## What's new
-            - **Reorder All Songs**: hold a song and drag it (or ⋮ → Move up / Move down) to put All Songs in your own order. ⋮ → Reset to A–Z goes back. The Library's Songs tab has a matching "Your order" sort
-            - Untagged files named "Artist - Title" now show the right artist instead of "Unknown artist"
-            - Also in this update (from 1.9.0): karaoke lyrics, word by word, and a moving blurred cover background behind the player
+            ## Own Wave 2.0 — the big update
+            **Faster**: opens instantly from a saved copy of your library; lyrics and covers for the next song load ahead of time
+            **Your Stats**: minutes today / this month / all time, listening streak, last 7 days chart, top songs, artists and albums
+            **Song radio**: ⋮ → Start radio builds an endless mix from any song
+            **Speed & pitch**: 0.5×–2×, deep to chipmunk pitch (slowed & sped-up sounds), skip silence
+            **Share lyric cards**: hold any lyric line to share it as a picture, 4 styles
+            **Smart playlists**: Most played, Recently played, Recently added, Never played, Forgotten favourites
+            **Theme colours**: 9 colours, or Match cover to follow the song that's playing
+            **Double-tap the cover to like** with a heart burst, plus haptics
+            **Lyrics**: text size, fix out-of-sync lyrics (±0.5 s per song), search again, auto-scroll waits while you scroll
+            **Hide folders** (WhatsApp Audio is hidden by default) and skip clips shorter than 30 s
+            **Find duplicates**, **Back up & restore** everything, **export playlists as M3U**
+            Playlist sort / duplicate, queue → save as playlist / clear, "Next" preview in the player, song info, share song
+            Shake to skip, Quick Settings tile, app-icon shortcuts (Shuffle all, Liked, Search, Stats), recent searches, pull to refresh
+            Artist pages show your most-played songs first; album pages show more by the same artist
 
             **Install:** download the APK below and open it on your phone (Android 8.0+).
             If you already have Own Wave, it will offer this update itself.

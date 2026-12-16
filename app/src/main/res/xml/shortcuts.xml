@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="shuffle" android:enabled="true" android:icon="@drawable/ic_sc_shuffle"
+        android:shortcutShortLabel="@string/sc_shuffle">
+        <intent android:action="com.ownwave.app.SHUFFLE" android:targetPackage="com.ownwave.app" android:targetClass="com.ownwave.app.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="liked" android:enabled="true" android:icon="@drawable/ic_sc_heart"
+        android:shortcutShortLabel="@string/sc_liked">
+        <intent android:action="com.ownwave.app.LIKED" android:targetPackage="com.ownwave.app" android:targetClass="com.ownwave.app.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="search" android:enabled="true" android:icon="@drawable/ic_sc_search"
+        android:shortcutShortLabel="@string/sc_search">
+        <intent android:action="com.ownwave.app.SEARCH" android:targetPackage="com.ownwave.app" android:targetClass="com.ownwave.app.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="stats" android:enabled="true" android:icon="@drawable/ic_sc_stats"
+        android:shortcutShortLabel="@string/sc_stats">
+        <intent android:action="com.ownwave.app.STATS" android:targetPackage="com.ownwave.app" android:targetClass="com.ownwave.app.MainActivity" />
+    </shortcut>
+</shortcuts>

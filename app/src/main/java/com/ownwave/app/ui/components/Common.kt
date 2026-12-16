@@ -20,6 +20,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Radio
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -81,6 +84,10 @@ interface Navigator {
     fun openEqualizer()
     fun openMix(index: Int)
     fun openSearch()
+    fun openSmart(name: String)
+    fun openStats()
+    fun openDuplicates()
+    fun openHiddenFolders()
     fun openLibrary()
     fun openPlaylist(id: Long)
     fun addToPlaylist(songIds: List<Long>)
@@ -91,6 +98,9 @@ val LocalNavigator = staticCompositionLocalOf<Navigator> { error("No navigator")
 
 /** Things that need the Activity: deleting files (system confirmation) and picking pictures. */
 interface SongActions {
+    fun backup() {}
+    fun restore() {}
+    fun exportPlaylist(playlistId: Long) {}
     fun delete(songs: List<Song>)
     fun pickAlbumCover(albumId: Long)
     fun pickPlaylistCover(playlistId: Long)
@@ -188,6 +198,8 @@ fun SongMenuButton(
     val app = OwnWaveApp.instance
     val nav = LocalNavigator.current
     var open by remember { mutableStateOf(false) }
+    var showInfo by remember { mutableStateOf(false) }
+    if (showInfo) SongInfoSheet(song) { showInfo = false }
     val liked by app.history.liked.collectAsState()
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -215,6 +227,12 @@ fun SongMenuButton(
             MenuItem("Add to queue", Icons.AutoMirrored.Rounded.PlaylistAdd) { app.player.addToQueue(song); open = false }
             onMoveUp?.let { up -> MenuItem("Move up", Icons.Rounded.KeyboardArrowUp) { open = false; up() } }
             onMoveDown?.let { down -> MenuItem("Move down", Icons.Rounded.KeyboardArrowDown) { open = false; down() } }
+            MenuItem("Start radio", Icons.Rounded.Radio) {
+                open = false
+                app.player.play(com.ownwave.app.data.Smart.radio(song, app.music.library.value))
+            }
+            MenuItem("Share", Icons.Rounded.Share) { open = false; shareSong(ctx, song) }
+            MenuItem("Song info", Icons.Rounded.Info) { open = false; showInfo = true }
             MenuItem("Go to album", Icons.Rounded.Album) { open = false; nav.openAlbum(song.albumId) }
             MenuItem("Go to artist", Icons.Rounded.Person) { open = false; nav.openArtist(song.artist) }
             DropdownMenuItem(

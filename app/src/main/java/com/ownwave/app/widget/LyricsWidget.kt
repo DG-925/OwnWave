@@ -221,7 +221,7 @@ object WidgetSync {
                 when (lyrics) {
                     is Lyrics.Synced -> {
                         val ls = lyrics.lines.map { it.text.ifBlank { "♪" } }
-                        val i = currentLineIndex(lyrics.lines, pos)
+                        val i = currentLineIndex(lyrics.lines, pos + app.lyrics.offset(song.id))
                         before = ls.subList(0, i.coerceAtLeast(0)).takeLast(3)
                         line = if (i < 0) "♪" else ls[i]
                         after = ls.drop(i + 1).take(9)

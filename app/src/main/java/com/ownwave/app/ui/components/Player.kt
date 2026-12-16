@@ -12,6 +12,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -95,6 +96,14 @@ fun MiniPlayer(song: Song, modifier: Modifier = Modifier) {
             .clip(shape)
             .background(androidx.compose.ui.graphics.lerp(tint, Color.Black, 0.35f))
             .clickable { nav.openNowPlaying() }
+            // swipe up to open the full player
+            .pointerInput(Unit) {
+                var dy = 0f
+                detectVerticalDragGestures(
+                    onDragEnd = { if (dy < -60) nav.openNowPlaying(); dy = 0f },
+                    onDragCancel = { dy = 0f },
+                ) { _, amount -> dy += amount }
+            }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
                     onDragEnd = {
@@ -126,7 +135,8 @@ fun MiniPlayer(song: Song, modifier: Modifier = Modifier) {
                 }
             }
             val isLiked = song.id in liked
-            IconButton(onClick = { app.history.toggleLike(song.id) }) {
+            val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+            IconButton(onClick = { app.history.toggleLike(song.id); haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress) }) {
                 Icon(
                     if (isLiked) Icons.Rounded.CheckCircle else Icons.Rounded.AddCircleOutline,
                     if (isLiked) "Remove from Liked Songs" else "Add to Liked Songs", tint = if (isLiked) Wave.Green else Color.White

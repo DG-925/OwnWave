@@ -1,4 +1,9 @@
 <resources>
     <string name="app_name">Own Wave</string>
     <string name="widget_description">Live lyrics and controls for what\'s playing</string>
+    <string name="sc_shuffle">Shuffle all</string>
+    <string name="sc_liked">Liked Songs</string>
+    <string name="sc_search">Search</string>
+    <string name="sc_stats">Your Stats</string>
+    <string name="tile_label">Own Wave</string>
 </resources>
